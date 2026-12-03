@@ -534,7 +534,7 @@ function twist(dir){const now=performance.now();if(now-lastTwist<650)return;last
   if(state==='play')rotateBoard(dir);else if(live())queued=dir}
 addEventListener('deviceorientation',e=>{if(e.alpha==null&&e.gamma==null)return;const t=performance.now(),a=e.alpha||0,g=e.gamma||0;
   if(lastO&&gyroOn){const dt=(t-lastO.t)/1000;if(dt>0&&dt<.25){const va=(((a-lastO.a)%360+540)%360-180)/dt,vg=(g-lastO.g)/dt;
-    const v=Math.abs(va)>=Math.abs(vg)?-va:vg;if(Math.abs(v)>170)twist(v>0?1:-1)}}
+    const v=Math.abs(va)>=Math.abs(vg)?-va:vg;if(Math.abs(v)>170)twist(v>0?-1:1)}}
   lastO={t,a,g}});
 function buzz(p){if(vibOn&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
 function setToggles(){$('gyroBtn').textContent=motionDenied&&gyroOn?L('gyroNo'):L('gyro')(gyroOn);$('vibBtn').textContent=L('vib')(vibOn)}
