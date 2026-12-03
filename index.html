@@ -77,6 +77,12 @@ button:focus-visible{outline:3px solid var(--c3);outline-offset:2px}
 .stageSel button{width:44px;height:36px;border-radius:9px;border:0;cursor:pointer;background:#0a1d27;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line);font:800 15px sans-serif}
 .stageSel button:disabled{opacity:.3}
 .stageSel b{min-width:110px;text-align:center;font-variant-numeric:tabular-nums}
+.ptools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}.ptools[hidden],#stWrap[hidden]{display:none}
+.ptools button{min-height:36px;border-radius:9px;border:0;cursor:pointer;background:#0a1d27;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line);font:800 13px "M PLUS Rounded 1c",sans-serif}
+.hint{margin:0 0 8px;padding:8px 12px;border-radius:10px;background:#ffd16622;border:1px solid #ffd16666;font-size:14px}.hint[hidden]{display:none}
+.stgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.stgrid button{aspect-ratio:1;border-radius:8px;border:0;cursor:pointer;background:#0a1d27;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font:800 13px "M PLUS Rounded 1c",sans-serif;padding:0}
+.stgrid button.done{background:#3ddc9733;box-shadow:inset 0 0 0 1px var(--c2)}.stgrid button.cur{box-shadow:inset 0 0 0 2px var(--c1)}.stgrid button:disabled{opacity:.25;cursor:default}
 .mobileOnly{display:none}
 @media(max-width:640px){.cab{grid-template-columns:minmax(0,1fr)}.mobileOnly{display:grid}.pcOnly{display:none}.mhud,.touchHelp{display:flex}.touchHelp{display:grid}.sub{display:none}}
 @media(hover:none){.mobileOnly{display:grid}.mhud{display:flex}.touchHelp{display:grid}}
@@ -88,8 +94,10 @@ button:focus-visible{outline:3px solid var(--c3);outline-offset:2px}
   <p class="sub" data-i18n="sub">同じ色を4つ以上つなげると消える落ちものパズル。盤面をぐるっと90度回すと、重力の向きが変わって全部がいっせいに落ちる。回転で連鎖を起こせ。</p>
   <div class="cab">
     <div>
-      <div class="modes" id="modes"><button data-m="endless" data-i18n="mEndless">エンドレス</button><button data-m="time" data-i18n="mTime">タイムアタック</button><button data-m="puzzle" data-i18n="mPuzzle">パズル</button></div>
+      <div class="modes" id="modes"><button data-m="puzzle" data-i18n="mPuzzle">パズル</button><button data-m="endless" data-i18n="mEndless">エンドレス</button><button data-m="time" data-i18n="mTime">タイムアタック</button></div>
       <div class="stageSel" id="stageSel" hidden><button id="stPrev" type="button" aria-label="前のステージ">◀</button><b id="stLabel">STAGE 1</b><button id="stNext" type="button" aria-label="次のステージ">▶</button><button id="stRetry" type="button" aria-label="やり直し">↺</button></div>
+      <div class="ptools" id="ptools" hidden><button id="undoBtn" type="button" data-i18n="undoBtn">↶ 1手戻す</button><button id="hintBtn" type="button" data-i18n="hintBtn">💡 ヒント</button></div>
+      <p class="hint" id="hint" hidden></p>
       <div class="mhud" id="mhud"><span><span data-i18n="score">スコア</span> <b id="mscore">0</b></span><span id="mchain"></span><span class="charges" id="mcharges"></span></div>
       <div class="boardBox" id="box"><canvas id="cv"></canvas></div>
       <div class="pad mobileOnly" id="pad">
@@ -116,6 +124,7 @@ button:focus-visible{outline:3px solid var(--c3);outline-offset:2px}
         <textarea id="shText" readonly></textarea>
         <div class="sbtns"><a id="shX" target="_blank" rel="noopener">X</a><a id="shLine" class="line" target="_blank" rel="noopener">LINE</a><button id="shCopy" type="button">コピー</button></div>
       </div>
+      <div id="stWrap" hidden><div class="bhead"><span data-i18n="stages">ステージ</span><b id="stCount"></b></div><div class="stgrid" id="stgrid"></div></div>
       <div class="bhead"><span data-i18n="badges">バッジ</span><b id="bcount">0/8</b></div>
       <div class="badges" id="badges"></div>
       <ul class="help pcOnly">
@@ -144,7 +153,7 @@ let lang='ja';try{lang=localStorage.getItem('beg-lang')||(/^ja/i.test(navigator.
 if(location.hash==='#en'||location.hash==='#ja')lang=location.hash.slice(1);
 const TX={
  ja:{doc:'ぐるりドロップ',ttl:'ぐるり<span>ド</span>ロップ',name:'ぐるりドロップ',
-  sub:'同じ色を4つ以上つなげると消える落ちものパズル。盤面をぐるっと90度回すと、重力の向きが変わって全部がいっせいに落ちる。回転で連鎖を起こせ。',
+  sub:'盤面ごと90度回せる落ちものパズル。回すと重力の向きが変わり、宝石も岩もいっせいに転がる。限られた手と回転で、盤の上をぜんぶ消せ。',
   score:'スコア',hi:'ハイスコア',maxc:'最大連鎖',lv:'レベル',charges:'盤回転（消すとたまる）',next:'つぎ',start:'スタート',
   pause:'一時停止',resume:'再開',sound:on=>on?'音：ON':'音：OFF',langBtn:'EN',langLabel:'Switch to English',
   shareHead:'結果をシェア',copy:'コピー',copied:'コピー済み',hold:'上の文を長押し',badges:'バッジ',
@@ -156,8 +165,11 @@ const TX={
   gyro:on=>'ひねり回転：'+(on?'ON':'OFF'),vib:on=>'振動：'+(on?'ON':'OFF'),
   tTouch:['スワイプで移動・左右タップで回転','下へはらうと落下・スマホをひねると盤が回る'],
   tSub:'盤を回して、連鎖を起こせ',
-  mEndless:'エンドレス',mTime:'タイムアタック',mPuzzle:'パズル',
-  mSub:{endless:'岩がせり上がる。盤を回して逃げろ',time:'2分間でどこまで稼げる？',puzzle:'盤の宝石をぜんぶ消せ'},
+  mEndless:'エンドレス',mTime:'タイムアタック',mPuzzle:'パズル',stages:'ステージ',hintBtn:'💡 ヒント',undoBtn:'↶ 1手戻す',
+  cname:['赤','黄','緑','水色'],hintNone:'ヒントはありません',hintHead:'答え：',
+  hp:(r,a,b,x)=>r===0?a+'が下・'+b+'が上の縦向きで、左から'+(x+1)+'列目に落とす':r===2?b+'が下・'+a+'が上の縦向きで、左から'+(x+1)+'列目に落とす':r===1?'横向きで、'+a+'を左から'+(x+1)+'列目・'+b+'をその右に落とす':'横向きで、'+b+'を左から'+x+'列目・'+a+'をその右に落とす',
+  hr:d=>d>0?'盤を右へ回す':'盤を左へ回す',
+  mSub:{endless:'岩がせり上がる。盤を回して逃げろ',time:'2分間でどこまで稼げる？',puzzle:'盤の宝石と岩をぜんぶ消せ'},
   chainBig:n=>n+'れんさ!!',fever:'FEVER!!',allClear:'ぜんけし!!',stageClear:'STAGE CLEAR!',tapNext:'タップ / Enter で次へ',
   fail:'のこりなし…',tapRetry:'タップ / Enter でやり直し',timeUp:'TIME UP',pairsLeft:n=>'のこり '+n+'手',allStages:'全ステージクリア！',
   sharePuz:n=>'ぐるりドロップのパズル STAGE '+n+' をクリア！\n盤を回して連鎖を起こす落ちものパズル。\n#ぐるりドロップ',modeTag:{endless:'',time:'【タイムアタック】',puzzle:''},tStart:'Enter / タップでスタート',pResume:'P / タップで再開',
@@ -168,7 +180,7 @@ const TX={
      ['🌪️','回転3連鎖','盤を回して3連鎖'],['⭐','10,000点','1ゲームで10,000点'],['🌟','50,000点','1ゲームで50,000点'],['👑','レベル10','レベル10に到達']],
   unknown:'？？？'},
  en:{doc:'Gururi Drop',ttl:'Gururi <span>D</span>rop',name:'Gururi Drop',
-  sub:'A falling-block puzzle: connect 4 or more of the same color to clear them. Spin the whole board 90° and gravity changes — everything tumbles at once. Spin to set off chains.',
+  sub:'A falling-block puzzle where you can spin the whole board 90°. Gravity changes and every gem and rock tumbles at once. With only a few pieces and spins, clear the board completely.',
   score:'Score',hi:'High score',maxc:'Max chain',lv:'Level',charges:'Board spins (earn by clearing)',next:'Next',start:'Start',
   pause:'Pause',resume:'Resume',sound:on=>on?'Sound: ON':'Sound: OFF',langBtn:'日本語',langLabel:'日本語に切り替える',
   shareHead:'Share your result',copy:'Copy',copied:'Copied',hold:'Long-press the text above',badges:'Badges',
@@ -180,8 +192,11 @@ const TX={
   gyro:on=>'Twist to spin: '+(on?'ON':'OFF'),vib:on=>'Vibration: '+(on?'ON':'OFF'),
   tTouch:['Swipe to move, tap left/right to rotate','Flick down to drop, twist your phone to spin'],
   tSub:'Spin the board, start a chain',
-  mEndless:'Endless',mTime:'Time Attack',mPuzzle:'Puzzle',
-  mSub:{endless:'Rocks are rising. Spin the board to escape',time:'How much can you score in 2 minutes?',puzzle:'Clear every gem off the board'},
+  mEndless:'Endless',mTime:'Time Attack',mPuzzle:'Puzzle',stages:'Stages',hintBtn:'💡 Hint',undoBtn:'↶ Undo',
+  cname:['red','yellow','green','blue'],hintNone:'No hint available',hintHead:'Answer: ',
+  hp:(r,a,b,x)=>r===0?'Vertical, '+a+' on the bottom and '+b+' on top, drop in column '+(x+1):r===2?'Vertical, '+b+' on the bottom and '+a+' on top, drop in column '+(x+1):r===1?'Sideways, '+a+' in column '+(x+1)+' and '+b+' to its right':'Sideways, '+b+' in column '+x+' and '+a+' to its right',
+  hr:d=>d>0?'Spin the board right':'Spin the board left',
+  mSub:{endless:'Rocks are rising. Spin the board to escape',time:'How much can you score in 2 minutes?',puzzle:'Clear every gem and rock off the board'},
   chainBig:n=>n+' CHAIN!!',fever:'FEVER!!',allClear:'ALL CLEAR!!',stageClear:'STAGE CLEAR!',tapNext:'Tap / Enter for next',
   fail:'Out of moves…',tapRetry:'Tap / Enter to retry',timeUp:'TIME UP',pairsLeft:n=>n+' left',allStages:'All stages cleared!',
   sharePuz:n=>'I cleared Puzzle STAGE '+n+' in Gururi Drop!\nA falling-block puzzle where you spin the board.\n#GururiDrop',modeTag:{endless:'',time:'[Time Attack] ',puzzle:''},tStart:'Enter / Tap to start',pResume:'P / Tap to resume',
@@ -204,10 +219,11 @@ function renderBadges(){$('badges').innerHTML=L('B').map(([ic,n,c],i)=>{const on
 function checkScoreBadges(){if(score>=10000)award(5);if(score>=50000)award(6);if(level>=10)award(7)}
 let grid,piece,nextP,state='title',timer,score,level,cleared,chain,maxChain,charges,rotBonus,keepPiece,anim,flash,popups,shake;
 // モード・フィーバー・演出
-const STG=[[".........................................................b........b.......bcc.c..",[[2,3]],0],["..................................................................b..r....bb.rr..",[[2,0]],0],[".........................................................c........y.c......cyy...",[[3,1]],0],[".........................................................b........y...b..b.b.yyb.",[[1,2]],1],["................................................................bb....c..cccbbbc.",[[2,2]],1],[".......................................................r........c..r.r...cr.cyyy.",[[1,3]],1],["...................................................r........br.......bb..rbb..rr.",[[0,2]],1],["................................................................bb..cr...rcbcbc..",[[0,3],[2,0]],1],["...........................................................by...c...ccy..c.ybbyy.",[[2,2],[3,3]],1],["...........................................................c....r..yyc...crcyrrr.",[[1,0],[3,0]],1],[".................................................c.....c..cb....b..rc....rb.cc.b.",[[0,0],[3,0]],1],[".......................................................y..c.....b..cyb...yy.ycyb.",[[2,3]],2],[".....................................c........c........r........b.c..br..rbb..bc.",[[0,0]],2],[".......................................r........c........c......b.br.br..r.rbrcr.",[[3,2],[0,3]],2],[".......................................................bb...b...cb..crb..rc.ccrb.",[[2,0],[1,3]],2]];
+const STG=[[".........................................................b........b.......bcc.c..",[[2,3]],0,[[4,1]]],["..................................................................b..r....bb.rr..",[[2,0]],0,[[3,1]]],[".........................................................c........y.c......cyy...",[[3,1]],0,[[4,2]]],[".........................................................b........y...b..b.b.yyb.",[[1,2]],1,[[0,2],1]],["................................................................bb....c..cccbbbc.",[[2,2]],1,[[3,1],-1]],[".......................................................r........c..r.r...cr.cyyy.",[[1,3]],1,[[2,0],1]],["...................................................r........br.......bb..rbb..rr.",[[0,2]],1,[[1,0],-1]],["................................................................bb..cr...rcbcbc..",[[0,3],[2,0]],1,[[6,1],[0,2],1]],["...........................................................by...c...ccy..c.ybbyy.",[[2,2],[3,3]],1,[[4,0],[3,0],-1]],["...........................................................c....r..yyc...crcyrrr.",[[1,0],[3,0]],1,[[3,0],[0,0],1]],[".................................................c.....c..cb....b..rc....rb.cc.b.",[[0,0],[3,0]],1,[[2,0],[1,3],-1]],[".......................................................y..c.....b..cyb...yy.ycyb.",[[2,3]],2,[[6,3],1]],[".....................................c........c........r........b.c..br..rbb..bc.",[[0,0]],2,[1,1,[1,0]]],[".......................................r........c........c......b.br.br..r.rbrcr.",[[3,2],[0,3]],2,[[1,3],-1,[6,1],-1]],[".......................................................bb...b...cb..crb..rc.ccrb.",[[2,0],[1,3]],2,[[5,0],1,-1]],["............................................................r...b..brr...k..bbk..",[[2,0]],1,[[0,2],-1]],["..............................................b........b.....c..b...crc..k.rrkbc.",[[3,0]],1,[[2,2],-1]],["...................................................r........r...r....c...krcc.kr.",[[3,0]],1,[-1,[7,0]]],[".......................................................r.y..y...b.b..by..r.rkbrk.",[[1,0]],1,[1,[1,0]]],["...............................................c........c..b....bc.bc....ck.cc.k.",[[3,3],[3,2]],1,[[0,0],[1,0],-1]],[".......................................................bb..b....rr.ry.b..kyyyr.k.",[[2,2],[1,0]],1,[[6,0],-1]],["..........................................................byc...b..bby...kcbcyyk.",[[3,3],[0,0]],1,[[6,1],1]],["........................................................by..b....bc.cy...ykcybbk.",[[3,1],[2,1]],1,[[5,0],[2,1],-1]],["..........................................................r..b...b.bbcc..kccckrr.",[[0,2]],2,[[0,0],-1,-1]],["...............................................b........c.c..b...c.c.cc...kykyby.",[[2,1]],2,[1,[1,0],1]],["..............................................r.....r..c.....r..cc...cc..kk.ccrc.",[[2,0]],2,[1,-1]],["............................................................by..bbrr.yy..yybk.bk.",[[0,0]],2,[[2,1],-1,-1]],[".............................................................r....rcr.r..crcrcck.",[[0,0]],3,[-1,[0,0],-1,-1]],[".........................................................c.......rcr..b...rkccrb.",[[2,2]],3,[-1,[6,0],1,1]],["......................................y.......yr.......yb.r.....ry.yb....rrbbk.k.",[[1,1]],3,[1,-1,[6,1],-1]],["........................................b........c........c.c...b.bb.r...bbrkrkr.",[[3,2],[2,0]],2,[[1,0],1,[1,0],-1]],["..............................................r........bb..by...by..brr..yk..byr.",[[3,3],[1,0]],2,[-1,-1]],[".................................................c........c.rr..y..y.ry..ckrcckc.",[[3,0],[1,3]],2,[[0,1],[6,3],1,-1]],[".........................................c........b.....y..b.c...by.b.b...kbbcby.",[[3,1],[0,2]],2,[[8,2],1,1]],["......................................r.......rr.......yy.......kr..rr...rkyryry.",[[0,1]],2,[[4,1],1,-1]],[".....................................y........y.b......r.y......b.bby.b..rrkky.k.",[[2,0]],2,[[4,3],1,-1]],["...............................................b........bcr......cbc.rr..ckbkrkb.",[[0,2]],2,[-1,[6,1],-1]],["......................................y........c........r..rr...cbbrcr...ykbykk..",[[1,3],[3,2]],2,[[0,0],[0,1],1,-1]],[".......................................b........r.b....rbc.c....bcyyy....bykkky..",[[3,0],[0,1]],2,[[3,3],[2,0],-1,-1]],[".....................................b........b........b...ry...y.b.ykr..cycyrkr.",[[3,3],[2,1]],3,[1,[0,0],[4,3],1,-1]]];
 let mode='endless',stage=0,queue=null,fever=0,feverT=0,parts=[],big=null,flashA=0,hitstop=0,timeLeft=0,dispScore=0,fc=0;
-let solved=[];try{solved=JSON.parse(localStorage.getItem('gururi-puz')||'[]');mode=localStorage.getItem('gururi-mode')||'endless'}catch(e){}
-if(!['endless','time','puzzle'].includes(mode))mode='endless';
+let solved=[];try{solved=JSON.parse(localStorage.getItem('gururi-puz')||'[]');mode=localStorage.getItem('gururi-mode2')||'puzzle'}catch(e){}
+if(!['endless','time','puzzle'].includes(mode))mode='puzzle';
+let hist=[];
 const hiKey=()=>mode==='time'?'gururi-hi-time':'gururi-hi';
 const live=()=>['play','settle','clear','rotating'].includes(state);
 const boardEmpty=()=>grid.every(r=>r.every(c=>c===null));
@@ -225,7 +241,7 @@ const cellsOf=p=>[[p.x,p.y,p.a],[p.x+OFF[p.r][0],p.y+OFF[p.r][1],p.b]];
 const free=(x,y)=>x>=0&&x<N&&y<N&&(y<0||grid[y][x]===null);
 const valid=p=>cellsOf(p).every(([x,y])=>free(x,y));
 function reset(){$('share').hidden=true;queued=0;grid=empty();score=0;dispScore=0;level=1;cleared=0;maxChain=0;charges=2;popups=[];parts=[];big=null;fever=0;feverT=0;flashA=0;shake=0;
-  if(mode==='puzzle'){const st=STG[stage];for(let i=0;i<81;i++){const k='rybc'.indexOf(st[0][i]);if(k>=0)grid[Math.floor(i/9)][i%9]=k}queue=st[1].map(([a,b])=>({a,b}));charges=st[2];nextP=queue.shift()}
+  if(mode==='puzzle'){const st=STG[stage];for(let i=0;i<81;i++){const k='rybck'.indexOf(st[0][i]);if(k>=0)grid[Math.floor(i/9)][i%9]=k}queue=st[1].map(([a,b])=>({a,b}));charges=st[2];nextP=queue.shift();hist=[];$('hint').hidden=true}
   else{queue=null;nextP=randPair()}
   timeLeft=mode==='time'?120*60:0;riseCnt=0;spawn();}
 function spawn(){const n=nextP;
@@ -245,7 +261,11 @@ function spinPair(d=1){if(state!=='play'||!piece)return;const r=(piece.r+d+4)%4;
   for(const [kx,ky] of [[0,0],[-1,0],[1,0],[0,-1]]){const p={...piece,r,x:piece.x+kx,y:piece.y+ky};if(valid(p)){piece=p;snd('move');return}}}
 function softDrop(){if(state!=='play'||!piece)return;const p={...piece,y:piece.y+1};if(valid(p)){piece=p;score+=1}else lock()}
 function hardDrop(){if(state!=='play'||!piece)return;while(valid({...piece,y:piece.y+1})){piece.y++;score+=2}lock()}
+function snap(){if(mode==='puzzle')hist.push(JSON.stringify({g:grid,q:queue,n:nextP,p:piece&&{a:piece.a,b:piece.b},c:charges}))}
+function undo(){if(mode!=='puzzle'||!hist.length||!['play','fail'].includes(state))return;const s=JSON.parse(hist.pop());
+  grid=s.g;queue=s.q;nextP=s.n;piece=s.p?{x:4,y:0,r:0,a:s.p.a,b:s.p.b}:null;charges=s.c;state='play';parts=[];big=null;flash=null;bgmStart();snd('move')}
 function lock(){
+  snap();
   const cs=cellsOf(piece);
   if(cs.some(([x,y])=>y<0)){
     // 上にはみ出したまま止まったらゲームオーバー
@@ -255,7 +275,7 @@ function lock(){
 }
 function rotateBoard(dir){
   if(state!=='play'||(charges<=0&&!feverT))return;
-  if(!feverT)charges--;state='rotating';anim={t:0,dir,dur:22};snd('rotate');buzz(25);
+  snap();if(!feverT)charges--;state='rotating';anim={t:0,dir,dur:22};snd('rotate');buzz(25);
 }
 function applyRotation(dir){
   const g=empty();
@@ -295,7 +315,7 @@ function resolveTick(){
       const cells=groups.flat(),key=new Set(cells.map(([x,y])=>x+','+y));let rk=0;
       for(const [x,y] of groups.flat())for(const [dx,dy] of OFF){const u=x+dx,v=y+dy;if(u>=0&&u<N&&v>=0&&v<N&&grid[v][u]===ROCK&&!key.has(u+','+v)){key.add(u+','+v);cells.push([u,v]);rk++}}
       if(rk){const rb=rk*50*(rotBonus?3:1)*(feverT?2:1);score+=rb}
-      flash={cells,t:0};state='clear';shake=Math.min(12,4+chain*2);
+      flash={cells,t:0,rings:groups.map(g=>{let sx=0,sy=0;g.forEach(([x,y])=>{sx+=x;sy+=y});return{x:(sx/g.length+.5)*CELL,y:(sy/g.length+.5)*CELL,c:COLS[grid[g[0][1]][g[0][0]]],n:g.length}})};state='clear';shake=Math.min(12,4+chain*2);
       const [fx,fy]=groups[0][0];popups.push({x:fx*CELL+CELL/2,y:fy*CELL,t:0,txt:(chain>1?L('chain')(chain):'')+(rotBonus?L('spin'):'')+(rk?L('rocks')(rk):'')+'+'+gain});
       snd('clear',chain);if(chain>=2)snd('chainv',chain);buzz(chain>1?[20,40,20+chain*10]:20);return}
     // 落ち着いた
@@ -305,12 +325,13 @@ function resolveTick(){
     if(queued&&state==='play'){const d=queued;queued=0;rotateBoard(d)}
     if(mode==='puzzle'&&state==='play'&&!piece&&charges<=0)puzzleFail();
   }else if(state==='clear'){
-    if(++flash.t>=22){flash.cells.forEach(([x,y])=>{burst(x,y,grid[y][x]);grid[y][x]=null});flash=null;state='settle';anim={t:0}}
+    if(++flash.t>=FL){flash.cells.forEach(([x,y])=>{burst(x,y,grid[y][x]);grid[y][x]=null});snd('pop',chain);flashA=Math.max(flashA,.12);flash=null;state='settle';anim={t:0}}
   }
 }
 
 // ===== 毎フレーム =====
-function burst(x,y,c){const col=c===ROCK?'#8fa3ab':COLS[c];for(let i=0;i<(c===ROCK?6:9);i++){const a=Math.random()*Math.PI*2,v=2+Math.random()*5;parts.push({x:x*CELL+CELL/2,y:y*CELL+CELL/2,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,c:col,t:0,life:30+Math.random()*25,s:3+Math.random()*5})}}
+const FL=44;
+function burst(x,y,c){const col=c===ROCK?'#8fa3ab':COLS[c];for(let i=0;i<3;i++)parts.push({x:x*CELL+CELL/2,y:y*CELL+CELL/2,vx:(Math.random()-.5)*9,vy:-3-Math.random()*6,c:'#ffffff',t:0,life:40+Math.random()*20,s:3});for(let i=0;i<(c===ROCK?8:14);i++){const a=Math.random()*Math.PI*2,v=2+Math.random()*5;parts.push({x:x*CELL+CELL/2,y:y*CELL+CELL/2,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,c:col,t:0,life:30+Math.random()*25,s:3+Math.random()*5})}}
 function fireworks(){for(let k=0;k<6;k++){const cx0=S*(.15+Math.random()*.7),cy0=S*(.15+Math.random()*.45),col=COLS[k%4];for(let i=0;i<26;i++){const a=i/26*Math.PI*2,v=3+Math.random()*3;parts.push({x:cx0,y:cy0,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c:col,t:-k*6,life:55,s:4})}}}
 function startFever(){feverT=600;fever=100;big={txt:L('fever'),t:0,rainbow:1};flashA=.5;snd('fever');buzz([30,30,30,30,90]);charges=MAXCH}
 function update(){
@@ -346,7 +367,9 @@ function drawBoardContent(){
   for(let i=1;i<N;i++){cx.beginPath();cx.moveTo(i*CELL,0);cx.lineTo(i*CELL,S);cx.moveTo(0,i*CELL);cx.lineTo(S,i*CELL);cx.stroke()}
   const fl=flash?new Set(flash.cells.map(([x,y])=>x+','+y)):null;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=grid[y][x];if(c===null)continue;
-    if(fl&&fl.has(x+','+y)){const k=flash.t;gem(cx,x*CELL,y*CELL,CELL,c,k%6<3?1:.35);if(k>12){cx.fillStyle='#ffffff'+Math.min(99,(k-12)*10).toString().padStart(2,'0');cx.fillRect(x*CELL+4,y*CELL+4,CELL-8,CELL-8)}}
+    if(fl&&fl.has(x+','+y)){const k=flash.t,e=k/FL,h=.6,sc=e<h?1+Math.sin(k*.7)*.07+e*.3:1.18*Math.max(0,1-(e-h)/(1-h));
+      cx.save();cx.translate(x*CELL+CELL/2,y*CELL+CELL/2);if(e>=h)cx.rotate((e-h)*7);cx.scale(sc,sc);cx.shadowColor=c===ROCK?'#ffffff':COLS[c];cx.shadowBlur=8+e*34;gem(cx,-CELL/2,-CELL/2,CELL,c);cx.shadowBlur=0;
+      cx.globalAlpha=Math.min(.85,e*1.1);cx.fillStyle='#fff';cx.beginPath();cx.roundRect(-CELL/2+5,-CELL/2+5,CELL-10,CELL-10,10);cx.fill();cx.globalAlpha=1;cx.restore()}
     else gem(cx,x*CELL,y*CELL,CELL,c)}
 }
 function draw(){
@@ -357,6 +380,11 @@ function draw(){
     cx.fillStyle='#071620';cx.fillRect(-20,-20,S+40,S+40);
     cx.save();cx.translate(S/2,S/2);cx.rotate(a);cx.scale(1-Math.sin(e*Math.PI)*.12,1-Math.sin(e*Math.PI)*.12);cx.translate(-S/2,-S/2);drawBoardContent();cx.restore();
   }else drawBoardContent();
+  if(flash&&flash.rings){const k=flash.t,e=k/FL;for(const r of flash.rings){cx.save();cx.globalCompositeOperation='lighter';
+    const g=cx.createRadialGradient(r.x,r.y,0,r.x,r.y,CELL*(1+e*1.6));g.addColorStop(0,r.c+'aa');g.addColorStop(1,r.c+'00');cx.fillStyle=g;cx.globalAlpha=Math.min(1,e*1.5)*.7;cx.beginPath();cx.arc(r.x,r.y,CELL*(1+e*1.6),0,Math.PI*2);cx.fill();
+    for(let i=0;i<8;i++){const a=i/8*Math.PI*2+k*.08,rd=CELL*(.4+e*1.3);cx.globalAlpha=Math.min(1,e*2)*(1-e*.3);cx.fillStyle='#fff';const px=r.x+Math.cos(a)*rd,py=r.y+Math.sin(a)*rd,ss=3+Math.sin(k*.5+i)*2;cx.beginPath();cx.moveTo(px,py-ss*2);cx.lineTo(px+ss*.6,py);cx.lineTo(px,py+ss*2);cx.lineTo(px-ss*.6,py);cx.closePath();cx.fill()}
+    if(e>.6){const q=(e-.6)/.4;cx.globalAlpha=1-q;cx.strokeStyle=r.c;cx.lineWidth=6*(1-q)+1;cx.beginPath();cx.arc(r.x,r.y,CELL*(.5+q*3),0,Math.PI*2);cx.stroke()}
+    cx.restore()}}
   // 出口（ここがふさがるとゲームオーバー）
   cx.strokeStyle='#ffd16699';cx.lineWidth=2;cx.setLineDash([5,5]);cx.strokeRect(4*CELL+2,2,CELL-4,CELL-4);cx.setLineDash([]);
   if(piece&&state!=='over'){
@@ -382,7 +410,7 @@ function draw(){
   if(state==='title'){ov(L(mode==='endless'?'mEndless':mode==='time'?'mTime':'mPuzzle'),L('mSub')[mode],mode==='puzzle'?'STAGE '+(stage+1)+' — '+L('tStart'):L('tStart'));if(touchUI){cx.font='500 14px "M PLUS Rounded 1c",sans-serif';cx.fillStyle='#9cc3c4';L('tTouch').forEach((t,i)=>cx.fillText(t,S/2,S*.7+i*22))}}
   if(state==='pause')ov('PAUSE',L('pResume'));
   if(state==='pclear')ov(stage>=STG.length-1?L('allStages'):'STAGE '+(stage+1)+' CLEAR!',L('stageClear'),L('tapNext'));
-  if(state==='fail')ov(L('fail'),'STAGE '+(stage+1),L('tapRetry'));
+  if(state==='fail')ov(L('fail'),'STAGE '+(stage+1)+'  ↶ / U',L('tapRetry'));
   if(state==='over')ov(mode==='time'&&timeLeft<=0?L('timeUp'):'GAME OVER',L('over')(score.toLocaleString(),maxChain),L('retry'));
   // つぎ
   nx.clearRect(0,0,56,56);if(nextP){gem(nx,14,2,26,nextP.b);gem(nx,14,28,26,nextP.a)}
@@ -410,7 +438,8 @@ function snd(kind,n=1){
   if(kind==='move')osc(660,t,.04,.025,'square');
   if(kind==='lock')osc(180,t,.12,.1,'sine',90);
   if(kind==='rotate')osc(220,t,.45,.1,'sawtooth',660);
-  if(kind==='clear'){const base=[523,587,659,784,880,988,1047][Math.min(6,n-1)];osc(base,t,.25,.11);osc(base*1.5,t+.07,.3,.07)}
+  if(kind==='clear'){const base=[523,587,659,784,880,988,1047][Math.min(6,n-1)];osc(base,t,.25,.11);osc(base*1.5,t+.07,.3,.07);osc(base/2,t,.7,.05,'sawtooth',base*2)}
+  if(kind==='pop'){noise(t,.18,.25,900);osc(1568+n*120,t,.12,.06,'square');osc(2093+n*160,t+.04,.15,.04,'triangle')}
   if(kind==='badge'){[784,988,1175,1568].forEach((f,i)=>osc(f,t+i*.08,.3,.07,'square'))}
   if(kind==='over')osc(330,t,.8,.13,'sawtooth',80);
   if(kind==='rise'){osc(70,t,.35,.2,'sawtooth',40);noise(t,.25,.15,200)}
@@ -449,8 +478,10 @@ let resumeTo='play';
 addEventListener('keydown',e=>{
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();
   if(e.code==='KeyM'&&(state==='title'||state==='over')){setSound(!soundOn);return}
+  if(state==='fail'&&(e.code==='KeyU'||e.code==='Backspace')){undo();return}
   if(state==='pclear'||state==='fail'){if(e.code==='Enter'||e.code==='Space')afterPuzzle();return}
   if(e.code==='KeyR'&&mode==='puzzle'){start();return}
+  if((e.code==='KeyU'||e.code==='Backspace')&&mode==='puzzle'){undo();return}
   if(state==='title'||state==='over'){if(e.code==='Enter'||e.code==='Space')start();return}
   if(e.code==='KeyP'||e.code==='Escape'){toggle();return}
   if(e.code==='KeyM'){setSound(!soundOn);return}
@@ -516,14 +547,22 @@ $('shCopy').addEventListener('click',async e=>{const b=e.currentTarget;try{await
 // ===== モード選択・パズルのステージ =====
 function afterPuzzle(){if(state==='pclear'&&stage<STG.length-1)stage++;renderStage();start()}
 function maxStage(){let m=0;while(m<STG.length-1&&solved.includes(m))m++;return m}
+function hintText(){const st=STG[stage],sol=st[3];if(!sol)return L('hintNone');const cn=L('cname');let i=0;
+  return L('hintHead')+sol.map((s,k)=>(k+1)+'. '+(typeof s==='number'?L('hr')(s):(()=>{const p=st[1][i++];return L('hp')(s[1],cn[p[0]],cn[p[1]],s[0])})())).join('　')}
 function renderStage(){document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+  $('ptools').hidden=$('stWrap').hidden=mode!=='puzzle';const lim=Math.max(maxStage(),...solved.map(v=>Math.min(STG.length-1,v+1)));
+  $('stgrid').innerHTML=STG.map((_,i)=>'<button type="button" data-s="'+i+'" class="'+(solved.includes(i)?'done ':'')+(i===stage?'cur':'')+'"'+(i>lim?' disabled':'')+'>'+(i+1)+'</button>').join('');
+  $('stCount').textContent=solved.filter(v=>v<STG.length).length+'/'+STG.length;
   $('stageSel').hidden=mode!=='puzzle';$('stLabel').textContent='STAGE '+(stage+1)+' / '+STG.length+(solved.includes(stage)?' ✓':'');
   $('stPrev').disabled=stage<=0;$('stNext').disabled=stage>=Math.max(maxStage(),...solved.map(v=>Math.min(STG.length-1,v+1)))}
-function setMode(m){mode=m;try{localStorage.setItem('gururi-mode',m)}catch(e){}bgmStop();loadHi();if(m==='puzzle')stage=maxStage();state='title';grid=empty();piece=null;nextP=null;queue=null;parts=[];big=null;feverT=0;fever=0;$('share').hidden=true;renderStage();last=''}
+function setMode(m){mode=m;try{localStorage.setItem('gururi-mode2',m)}catch(e){}bgmStop();loadHi();if(m==='puzzle')stage=maxStage();state='title';grid=empty();piece=null;nextP=null;queue=null;parts=[];big=null;feverT=0;fever=0;$('share').hidden=true;renderStage();last=''}
 $('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.blur();setMode(b.dataset.m)});
 $('stPrev').addEventListener('click',e=>{e.currentTarget.blur();if(stage>0){stage--;renderStage();start()}});
 $('stNext').addEventListener('click',e=>{e.currentTarget.blur();if(!$('stNext').disabled){stage++;renderStage();start()}});
 $('stRetry').addEventListener('click',e=>{e.currentTarget.blur();start()});
+$('stgrid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;b.blur();stage=+b.dataset.s;renderStage();start();$('box').scrollIntoView({behavior:'smooth',block:'center'})});
+$('undoBtn').addEventListener('click',e=>{e.currentTarget.blur();undo()});
+$('hintBtn').addEventListener('click',e=>{e.currentTarget.blur();const h=$('hint');if(h.hidden){h.textContent=hintText();h.hidden=false}else h.hidden=true});
 
 // ===== 画面の文言を今の言語にする =====
 function applyLang(){document.documentElement.lang=lang;document.title=L('doc');$('ttl').innerHTML=L('ttl');
