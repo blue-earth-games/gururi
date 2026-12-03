@@ -165,7 +165,7 @@ const TX={
   gyro:on=>'ひねり回転：'+(on?'ON':'OFF'),vib:on=>'振動：'+(on?'ON':'OFF'),
   tTouch:['スワイプで移動・左右タップで回転','下へはらうと落下・スマホをひねると盤が回る'],
   tSub:'盤を回して、連鎖を起こせ',
-  mEndless:'エンドレス',mTime:'タイムアタック',mPuzzle:'パズル',stages:'ステージ',hintBtn:'💡 ヒント',undoBtn:'↶ 1手戻す',
+  mEndless:'エンドレス',mTime:'タイムアタック',mPuzzle:'パズル',stages:'ステージ',hintBtn:'💡 ヒント',hintOn:'💡 ヒント表示中',hOff:'↶ で戻すとヒントが出ます',hR:'盤を右へ ⟳',hL:'⟲ 盤を左へ',undoBtn:'↶ 1手戻す',
   cname:['赤','黄','緑','水色'],hintNone:'ヒントはありません',hintHead:'答え：',
   hp:(r,a,b,x)=>r===0?a+'が下・'+b+'が上の縦向きで、左から'+(x+1)+'列目に落とす':r===2?b+'が下・'+a+'が上の縦向きで、左から'+(x+1)+'列目に落とす':r===1?'横向きで、'+a+'を左から'+(x+1)+'列目・'+b+'をその右に落とす':'横向きで、'+b+'を左から'+x+'列目・'+a+'をその右に落とす',
   hr:d=>d>0?'盤を右へ回す':'盤を左へ回す',
@@ -192,7 +192,7 @@ const TX={
   gyro:on=>'Twist to spin: '+(on?'ON':'OFF'),vib:on=>'Vibration: '+(on?'ON':'OFF'),
   tTouch:['Swipe to move, tap left/right to rotate','Flick down to drop, twist your phone to spin'],
   tSub:'Spin the board, start a chain',
-  mEndless:'Endless',mTime:'Time Attack',mPuzzle:'Puzzle',stages:'Stages',hintBtn:'💡 Hint',undoBtn:'↶ Undo',
+  mEndless:'Endless',mTime:'Time Attack',mPuzzle:'Puzzle',stages:'Stages',hintBtn:'💡 Hint',hintOn:'💡 Hint on',hOff:'Undo (↶) to see the hint',hR:'Spin right ⟳',hL:'⟲ Spin left',undoBtn:'↶ Undo',
   cname:['red','yellow','green','blue'],hintNone:'No hint available',hintHead:'Answer: ',
   hp:(r,a,b,x)=>r===0?'Vertical, '+a+' on the bottom and '+b+' on top, drop in column '+(x+1):r===2?'Vertical, '+b+' on the bottom and '+a+' on top, drop in column '+(x+1):r===1?'Sideways, '+a+' in column '+(x+1)+' and '+b+' to its right':'Sideways, '+b+' in column '+x+' and '+a+' to its right',
   hr:d=>d>0?'Spin the board right':'Spin the board left',
@@ -223,7 +223,7 @@ const STG=[[".........................................................b........b
 let mode='endless',stage=0,queue=null,fever=0,feverT=0,parts=[],big=null,flashA=0,hitstop=0,timeLeft=0,dispScore=0,fc=0;
 let solved=[];try{solved=JSON.parse(localStorage.getItem('gururi-puz')||'[]');mode=localStorage.getItem('gururi-mode2')||'puzzle'}catch(e){}
 if(!['endless','time','puzzle'].includes(mode))mode='puzzle';
-let hist=[];
+let hist=[],path=[],showHint=false;
 const hiKey=()=>mode==='time'?'gururi-hi-time':'gururi-hi';
 const live=()=>['play','settle','clear','rotating'].includes(state);
 const boardEmpty=()=>grid.every(r=>r.every(c=>c===null));
@@ -241,7 +241,7 @@ const cellsOf=p=>[[p.x,p.y,p.a],[p.x+OFF[p.r][0],p.y+OFF[p.r][1],p.b]];
 const free=(x,y)=>x>=0&&x<N&&y<N&&(y<0||grid[y][x]===null);
 const valid=p=>cellsOf(p).every(([x,y])=>free(x,y));
 function reset(){$('share').hidden=true;queued=0;grid=empty();score=0;dispScore=0;level=1;cleared=0;maxChain=0;charges=2;popups=[];parts=[];big=null;fever=0;feverT=0;flashA=0;shake=0;
-  if(mode==='puzzle'){const st=STG[stage];for(let i=0;i<81;i++){const k='rybck'.indexOf(st[0][i]);if(k>=0)grid[Math.floor(i/9)][i%9]=k}queue=st[1].map(([a,b])=>({a,b}));charges=st[2];nextP=queue.shift();hist=[];$('hint').hidden=true}
+  if(mode==='puzzle'){const st=STG[stage];for(let i=0;i<81;i++){const k='rybck'.indexOf(st[0][i]);if(k>=0)grid[Math.floor(i/9)][i%9]=k}queue=st[1].map(([a,b])=>({a,b}));charges=st[2];nextP=queue.shift();hist=[];path=[];showHint=false;$('hintBtn').textContent=L('hintBtn')}
   else{queue=null;nextP=randPair()}
   timeLeft=mode==='time'?120*60:0;riseCnt=0;spawn();}
 function spawn(){const n=nextP;
@@ -263,9 +263,9 @@ function softDrop(){if(state!=='play'||!piece)return;const p={...piece,y:piece.y
 function hardDrop(){if(state!=='play'||!piece)return;while(valid({...piece,y:piece.y+1})){piece.y++;score+=2}lock()}
 function snap(){if(mode==='puzzle')hist.push(JSON.stringify({g:grid,q:queue,n:nextP,p:piece&&{a:piece.a,b:piece.b},c:charges}))}
 function undo(){if(mode!=='puzzle'||!hist.length||!['play','fail'].includes(state))return;const s=JSON.parse(hist.pop());
-  grid=s.g;queue=s.q;nextP=s.n;piece=s.p?{x:4,y:0,r:0,a:s.p.a,b:s.p.b}:null;charges=s.c;state='play';parts=[];big=null;flash=null;bgmStart();snd('move')}
+  path.pop();grid=s.g;queue=s.q;nextP=s.n;piece=s.p?{x:4,y:0,r:0,a:s.p.a,b:s.p.b}:null;charges=s.c;state='play';parts=[];big=null;flash=null;bgmStart();snd('move')}
 function lock(){
-  snap();
+  snap();if(mode==='puzzle')path.push([piece.x,piece.r]);
   const cs=cellsOf(piece);
   if(cs.some(([x,y])=>y<0)){
     // 上にはみ出したまま止まったらゲームオーバー
@@ -275,7 +275,7 @@ function lock(){
 }
 function rotateBoard(dir){
   if(state!=='play'||(charges<=0&&!feverT))return;
-  snap();if(!feverT)charges--;state='rotating';anim={t:0,dir,dur:22};snd('rotate');buzz(25);
+  snap();if(mode==='puzzle')path.push(dir);if(!feverT)charges--;state='rotating';anim={t:0,dir,dur:22};snd('rotate');buzz(25);
 }
 function applyRotation(dir){
   const g=empty();
@@ -393,6 +393,7 @@ function draw(){
     cellsOf({...piece,y:gy}).forEach(([x,y,c])=>{if(y>=0){cx.strokeStyle=COLS[c];cx.lineWidth=2;cx.strokeRect(x*CELL+6,y*CELL+6,CELL-12,CELL-12)}});
     cellsOf(piece).forEach(([x,y,c])=>{if(y>=0)gem(cx,x*CELL,y*CELL,CELL,c)});
   }
+  if(mode==='puzzle'&&showHint&&state==='play')drawHint();
   cx.restore();
   for(const p of parts){if(p.t<0)continue;cx.globalAlpha=Math.max(0,1-p.t/p.life);cx.fillStyle=p.c;cx.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s)}cx.globalAlpha=1;
   if(flashA>.02){cx.fillStyle='rgba(255,255,255,'+flashA+')';cx.fillRect(0,0,S,S)}
@@ -547,6 +548,20 @@ $('shCopy').addEventListener('click',async e=>{const b=e.currentTarget;try{await
 // ===== モード選択・パズルのステージ =====
 function afterPuzzle(){if(state==='pclear'&&stage<STG.length-1)stage++;renderStage();start()}
 function maxStage(){let m=0;while(m<STG.length-1&&solved.includes(m))m++;return m}
+function hintStep(){const sol=STG[stage][3];if(!sol)return null;
+  for(let i=0;i<path.length;i++){const a=path[i],b=sol[i];if(b===undefined)return{off:1};
+    if(typeof b==='number'){if(a!==b)return{off:1}}else if(typeof a==='number'||a[0]!==b[0]||a[1]!==b[1])return{off:1}}
+  return sol[path.length]===undefined?null:sol[path.length]}
+function drawHint(){const h=hintStep(),pa=.22+.14*Math.sin(fc*.12);if(h===null)return;
+  cx.save();cx.textAlign='center';cx.font='800 18px "M PLUS Rounded 1c",sans-serif';
+  if(h.off){cx.globalAlpha=.75;cx.fillStyle='#ffd166';cx.fillText(L('hOff'),S/2,S*.2)}
+  else if(Array.isArray(h)){if(piece){const p={x:h[0],y:0,r:h[1],a:piece.a,b:piece.b};if(valid(p)){let gy=0;while(valid({...p,y:gy+1}))gy++;
+      const cs=cellsOf({...p,y:gy});cs.forEach(([x,y,c])=>{if(y<0)return;gem(cx,x*CELL,y*CELL,CELL,c,pa);cx.globalAlpha=.55+.3*Math.sin(fc*.12);cx.setLineDash([5,4]);cx.strokeStyle='#ffffff';cx.lineWidth=2;cx.strokeRect(x*CELL+3,y*CELL+3,CELL-6,CELL-6);cx.setLineDash([]);cx.globalAlpha=1});
+      const xs=[...new Set(cs.map(c=>c[0]))];cx.globalAlpha=pa*.6;cx.fillStyle='#ffffff';xs.forEach(x=>cx.fillRect(x*CELL+CELL*.3,CELL*1.05,CELL*.4,4))}}}
+  else{const d=h,R=S*.36;cx.globalAlpha=pa+.15;cx.strokeStyle='#ffd166';cx.lineWidth=10;cx.lineCap='round';cx.beginPath();cx.arc(S/2,S/2,R,d>0?-2.4:-.74,d>0?-.74:-2.4,d<0);cx.stroke();
+    const an=d>0?-.74:-2.4,px=S/2+Math.cos(an)*R,py=S/2+Math.sin(an)*R,t=an+(d>0?Math.PI/2:-Math.PI/2);cx.fillStyle='#ffd166';cx.beginPath();cx.moveTo(px+Math.cos(t)*26,py+Math.sin(t)*26);cx.lineTo(px+Math.cos(an)*18,py+Math.sin(an)*18);cx.lineTo(px-Math.cos(an)*18,py-Math.sin(an)*18);cx.closePath();cx.fill();
+    cx.font='900 30px "M PLUS Rounded 1c",sans-serif';cx.fillText(d>0?L('hR'):L('hL'),S/2,S/2)}
+  cx.restore()}
 function hintText(){const st=STG[stage],sol=st[3];if(!sol)return L('hintNone');const cn=L('cname');let i=0;
   return L('hintHead')+sol.map((s,k)=>(k+1)+'. '+(typeof s==='number'?L('hr')(s):(()=>{const p=st[1][i++];return L('hp')(s[1],cn[p[0]],cn[p[1]],s[0])})())).join('　')}
 function renderStage(){document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
@@ -562,7 +577,7 @@ $('stNext').addEventListener('click',e=>{e.currentTarget.blur();if(!$('stNext').
 $('stRetry').addEventListener('click',e=>{e.currentTarget.blur();start()});
 $('stgrid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;b.blur();stage=+b.dataset.s;renderStage();start();$('box').scrollIntoView({behavior:'smooth',block:'center'})});
 $('undoBtn').addEventListener('click',e=>{e.currentTarget.blur();undo()});
-$('hintBtn').addEventListener('click',e=>{e.currentTarget.blur();const h=$('hint');if(h.hidden){h.textContent=hintText();h.hidden=false}else h.hidden=true});
+$('hintBtn').addEventListener('click',e=>{const b=e.currentTarget;b.blur();showHint=!showHint;b.textContent=showHint?L('hintOn'):L('hintBtn')});
 
 // ===== 画面の文言を今の言語にする =====
 function applyLang(){document.documentElement.lang=lang;document.title=L('doc');$('ttl').innerHTML=L('ttl');
