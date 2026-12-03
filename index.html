@@ -69,6 +69,14 @@ button:focus-visible{outline:3px solid var(--c3);outline-offset:2px}
 .sbtns .line{background:#06c755}.sbtns button{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
 .kofi{display:block;margin-top:14px;padding:11px;border-radius:10px;text-align:center;font-weight:800;color:var(--ink);text-decoration:none;box-shadow:inset 0 0 0 2px var(--line)}
 .kofi:hover{box-shadow:inset 0 0 0 2px var(--c1);color:var(--c1)}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 8px}
+.modes button{min-height:38px;border-radius:10px;border:0;font:800 14px "M PLUS Rounded 1c",sans-serif;cursor:pointer;background:#0a1d27;color:var(--dim);box-shadow:inset 0 0 0 2px var(--line)}
+.modes button.on{background:var(--c3);color:#062030;box-shadow:none}
+.stageSel{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 8px}
+.stageSel[hidden]{display:none}
+.stageSel button{width:44px;height:36px;border-radius:9px;border:0;cursor:pointer;background:#0a1d27;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line);font:800 15px sans-serif}
+.stageSel button:disabled{opacity:.3}
+.stageSel b{min-width:110px;text-align:center;font-variant-numeric:tabular-nums}
 .mobileOnly{display:none}
 @media(max-width:640px){.cab{grid-template-columns:minmax(0,1fr)}.mobileOnly{display:grid}.pcOnly{display:none}.mhud,.touchHelp{display:flex}.touchHelp{display:grid}.sub{display:none}}
 @media(hover:none){.mobileOnly{display:grid}.mhud{display:flex}.touchHelp{display:grid}}
@@ -80,6 +88,8 @@ button:focus-visible{outline:3px solid var(--c3);outline-offset:2px}
   <p class="sub" data-i18n="sub">同じ色を4つ以上つなげると消える落ちものパズル。盤面をぐるっと90度回すと、重力の向きが変わって全部がいっせいに落ちる。回転で連鎖を起こせ。</p>
   <div class="cab">
     <div>
+      <div class="modes" id="modes"><button data-m="endless" data-i18n="mEndless">エンドレス</button><button data-m="time" data-i18n="mTime">タイムアタック</button><button data-m="puzzle" data-i18n="mPuzzle">パズル</button></div>
+      <div class="stageSel" id="stageSel" hidden><button id="stPrev" type="button" aria-label="前のステージ">◀</button><b id="stLabel">STAGE 1</b><button id="stNext" type="button" aria-label="次のステージ">▶</button><button id="stRetry" type="button" aria-label="やり直し">↺</button></div>
       <div class="mhud" id="mhud"><span><span data-i18n="score">スコア</span> <b id="mscore">0</b></span><span id="mchain"></span><span class="charges" id="mcharges"></span></div>
       <div class="boardBox" id="box"><canvas id="cv"></canvas></div>
       <div class="pad mobileOnly" id="pad">
@@ -140,15 +150,20 @@ const TX={
   shareHead:'結果をシェア',copy:'コピー',copied:'コピー済み',hold:'上の文を長押し',badges:'バッジ',
   h1:'<kbd>←</kbd><kbd>→</kbd> 移動　<kbd>Z</kbd>/<kbd>X</kbd> ペアを回す',h2:'<kbd>↓</kbd> 速く落とす　<kbd>Space</kbd> 一気に落とす',
   h3:'<kbd>Q</kbd> 盤を左に回す　<kbd>E</kbd> 盤を右に回す',h4:'<kbd>P</kbd> 一時停止　<kbd>M</kbd> 音のON/OFF',
-  note:'回転で起きた消去はスコア2倍。積み上がって一番上の出口がふさがるとゲームオーバー。',support:'☕ 開発者を応援する',
+  note:'下から岩がせり上がってくる。盤を回すと岩の壁が横に倒れて道がひらく。回転で起きた消去はスコア3倍・フィーバーゲージも大きくたまる。岩は隣で宝石を消すと壊れる。一番上の出口がふさがるとゲームオーバー。',support:'☕ 開発者を応援する',
   rotL:'⟲ 盤を左へ',rotR:'盤を右へ ⟳',
   g1:'↔ スワイプ：移動',g2:'左右タップ：ペア回転',g3:'↓ 下へはらう：一気に落とす',g4:'↑ 上へはらう：盤を回す',g5:'📱 スマホをひねる：盤を回す',g6:'2本指タップ：一時停止',
   gyro:on=>'ひねり回転：'+(on?'ON':'OFF'),vib:on=>'振動：'+(on?'ON':'OFF'),
   tTouch:['スワイプで移動・左右タップで回転','下へはらうと落下・スマホをひねると盤が回る'],
-  tSub:'盤を回して、連鎖を起こせ',tStart:'Enter / タップでスタート',pResume:'P / タップで再開',
+  tSub:'盤を回して、連鎖を起こせ',
+  mEndless:'エンドレス',mTime:'タイムアタック',mPuzzle:'パズル',
+  mSub:{endless:'岩がせり上がる。盤を回して逃げろ',time:'2分間でどこまで稼げる？',puzzle:'盤の宝石をぜんぶ消せ'},
+  chainBig:n=>n+'れんさ!!',fever:'FEVER!!',allClear:'ぜんけし!!',stageClear:'STAGE CLEAR!',tapNext:'タップ / Enter で次へ',
+  fail:'のこりなし…',tapRetry:'タップ / Enter でやり直し',timeUp:'TIME UP',pairsLeft:n=>'のこり '+n+'手',allStages:'全ステージクリア！',
+  sharePuz:n=>'ぐるりドロップのパズル STAGE '+n+' をクリア！\n盤を回して連鎖を起こす落ちものパズル。\n#ぐるりドロップ',modeTag:{endless:'',time:'【タイムアタック】',puzzle:''},tStart:'Enter / タップでスタート',pResume:'P / タップで再開',
   over:(s,c)=>'スコア '+s+'　最大'+c+'連鎖',retry:'Enter / タップでもう一度',
-  chain:n=>n+'連鎖 ',spin:'回転×2 ',gotBadge:n=>'バッジ獲得「'+n+'」',
-  share:(s,c,b)=>'ぐるりドロップでスコア '+s+'（最大'+c+'連鎖・バッジ '+b+'/8）！\n盤を回して連鎖を起こす落ちものパズル。あなたは何点いける？\n#ぐるりドロップ',
+  chain:n=>n+'連鎖 ',spin:'回転×3 ',rocks:n=>'岩×'+n+' ',riseIn:n=>'⬆ 岩まで あと'+n+'手',rise:'岩がせり上がる!',gotBadge:n=>'バッジ獲得「'+n+'」',
+  share:(s,c,b)=>'ぐるりドロップ'+L('modeTag')[mode]+'でスコア '+s+'（最大'+c+'連鎖・バッジ '+b+'/8）！\n盤を回して連鎖を起こす落ちものパズル。あなたは何点いける？\n#ぐるりドロップ',
   B:[['🫧','はじめての消去','どこかを消す'],['🔗','3連鎖','3連鎖を起こす'],['⛓️','5連鎖','5連鎖を起こす'],['🌀','回転消し','盤を回して消す'],
      ['🌪️','回転3連鎖','盤を回して3連鎖'],['⭐','10,000点','1ゲームで10,000点'],['🌟','50,000点','1ゲームで50,000点'],['👑','レベル10','レベル10に到達']],
   unknown:'？？？'},
@@ -159,15 +174,20 @@ const TX={
   shareHead:'Share your result',copy:'Copy',copied:'Copied',hold:'Long-press the text above',badges:'Badges',
   h1:'<kbd>←</kbd><kbd>→</kbd> Move　<kbd>Z</kbd>/<kbd>X</kbd> Rotate pair',h2:'<kbd>↓</kbd> Soft drop　<kbd>Space</kbd> Hard drop',
   h3:'<kbd>Q</kbd> Spin board left　<kbd>E</kbd> Spin board right',h4:'<kbd>P</kbd> Pause　<kbd>M</kbd> Sound on/off',
-  note:'Clears caused by a board spin score double. If the stack blocks the exit at the top, it\'s game over.',support:'☕ Support the developer',
+  note:'Rocks rise from the bottom. Spin the board and the rock wall tips over sideways, opening space. Clears caused by a spin score triple and fill the Fever gauge much faster. Rocks break when gems next to them are cleared. If the exit at the top is blocked, it\'s game over.',support:'☕ Support the developer',
   rotL:'⟲ Spin left',rotR:'Spin right ⟳',
   g1:'↔ Swipe: move',g2:'Tap left/right: rotate pair',g3:'↓ Flick down: hard drop',g4:'↑ Flick up: spin board',g5:'📱 Twist your phone: spin board',g6:'Two-finger tap: pause',
   gyro:on=>'Twist to spin: '+(on?'ON':'OFF'),vib:on=>'Vibration: '+(on?'ON':'OFF'),
   tTouch:['Swipe to move, tap left/right to rotate','Flick down to drop, twist your phone to spin'],
-  tSub:'Spin the board, start a chain',tStart:'Enter / Tap to start',pResume:'P / Tap to resume',
+  tSub:'Spin the board, start a chain',
+  mEndless:'Endless',mTime:'Time Attack',mPuzzle:'Puzzle',
+  mSub:{endless:'Rocks are rising. Spin the board to escape',time:'How much can you score in 2 minutes?',puzzle:'Clear every gem off the board'},
+  chainBig:n=>n+' CHAIN!!',fever:'FEVER!!',allClear:'ALL CLEAR!!',stageClear:'STAGE CLEAR!',tapNext:'Tap / Enter for next',
+  fail:'Out of moves…',tapRetry:'Tap / Enter to retry',timeUp:'TIME UP',pairsLeft:n=>n+' left',allStages:'All stages cleared!',
+  sharePuz:n=>'I cleared Puzzle STAGE '+n+' in Gururi Drop!\nA falling-block puzzle where you spin the board.\n#GururiDrop',modeTag:{endless:'',time:'[Time Attack] ',puzzle:''},tStart:'Enter / Tap to start',pResume:'P / Tap to resume',
   over:(s,c)=>'Score '+s+'   Max chain '+c,retry:'Enter / Tap to play again',
-  chain:n=>n+' chain ',spin:'SPIN×2 ',gotBadge:n=>'Badge earned: "'+n+'"',
-  share:(s,c,b)=>'I scored '+s+' in Gururi Drop (max chain '+c+', badges '+b+'/8)!\nA falling-block puzzle where you spin the board. Can you beat it?\n#GururiDrop',
+  chain:n=>n+' chain ',spin:'SPIN×3 ',rocks:n=>'ROCK×'+n+' ',riseIn:n=>'⬆ Rocks in '+n,rise:'ROCKS RISING!',gotBadge:n=>'Badge earned: "'+n+'"',
+  share:(s,c,b)=>L('modeTag')[mode]+'I scored '+s+' in Gururi Drop (max chain '+c+', badges '+b+'/8)!\nA falling-block puzzle where you spin the board. Can you beat it?\n#GururiDrop',
   B:[['🫧','First Pop','Clear anything'],['🔗','Chain of 3','Make a 3-chain'],['⛓️','Chain of 5','Make a 5-chain'],['🌀','Spin Clear','Clear by spinning the board'],
      ['🌪️','Spin Chain','Make a 3-chain from a spin'],['⭐','10,000','Score 10,000 in one game'],['🌟','50,000','Score 50,000 in one game'],['👑','Level 10','Reach level 10']],
   unknown:'???'}
@@ -183,6 +203,19 @@ function renderBadges(){$('badges').innerHTML=L('B').map(([ic,n,c],i)=>{const on
   $('bcount').textContent=owned.length+'/8'}
 function checkScoreBadges(){if(score>=10000)award(5);if(score>=50000)award(6);if(level>=10)award(7)}
 let grid,piece,nextP,state='title',timer,score,level,cleared,chain,maxChain,charges,rotBonus,keepPiece,anim,flash,popups,shake;
+// モード・フィーバー・演出
+const STG=[[".........................................................b........b.......bcc.c..",[[2,3]],0],["..................................................................b..r....bb.rr..",[[2,0]],0],[".........................................................c........y.c......cyy...",[[3,1]],0],[".........................................................b........y...b..b.b.yyb.",[[1,2]],1],["................................................................bb....c..cccbbbc.",[[2,2]],1],[".......................................................r........c..r.r...cr.cyyy.",[[1,3]],1],["...................................................r........br.......bb..rbb..rr.",[[0,2]],1],["................................................................bb..cr...rcbcbc..",[[0,3],[2,0]],1],["...........................................................by...c...ccy..c.ybbyy.",[[2,2],[3,3]],1],["...........................................................c....r..yyc...crcyrrr.",[[1,0],[3,0]],1],[".................................................c.....c..cb....b..rc....rb.cc.b.",[[0,0],[3,0]],1],[".......................................................y..c.....b..cyb...yy.ycyb.",[[2,3]],2],[".....................................c........c........r........b.c..br..rbb..bc.",[[0,0]],2],[".......................................r........c........c......b.br.br..r.rbrcr.",[[3,2],[0,3]],2],[".......................................................bb...b...cb..crb..rc.ccrb.",[[2,0],[1,3]],2]];
+let mode='endless',stage=0,queue=null,fever=0,feverT=0,parts=[],big=null,flashA=0,hitstop=0,timeLeft=0,dispScore=0,fc=0;
+let solved=[];try{solved=JSON.parse(localStorage.getItem('gururi-puz')||'[]');mode=localStorage.getItem('gururi-mode')||'endless'}catch(e){}
+if(!['endless','time','puzzle'].includes(mode))mode='endless';
+const hiKey=()=>mode==='time'?'gururi-hi-time':'gururi-hi';
+const live=()=>['play','settle','clear','rotating'].includes(state);
+const boardEmpty=()=>grid.every(r=>r.every(c=>c===null));
+const ROCK=4;let riseCnt=0;
+const riseEvery=()=>mode==='time'?6:Math.max(4,9-Math.floor(level/2));
+function riseRow(){if(grid[0].some(c=>c!==null)){gameOver();return false}
+  grid.shift();const row=Array(N).fill(ROCK),g1=Math.floor(Math.random()*N);row[g1]=null;if(Math.random()<.5)row[(g1+1+Math.floor(Math.random()*(N-1)))%N]=null;grid.push(row);
+  shake=8;flashA=.15;snd('rise');buzz([40,30,40]);popups.push({x:S/2,y:S*.8,t:0,txt:L('rise')});return true}
 
 // ===== 盤面 =====
 const empty=()=>Array.from({length:N},()=>Array(N).fill(null));
@@ -191,29 +224,38 @@ const OFF=[[0,-1],[1,0],[0,1],[-1,0]];
 const cellsOf=p=>[[p.x,p.y,p.a],[p.x+OFF[p.r][0],p.y+OFF[p.r][1],p.b]];
 const free=(x,y)=>x>=0&&x<N&&y<N&&(y<0||grid[y][x]===null);
 const valid=p=>cellsOf(p).every(([x,y])=>free(x,y));
-function reset(){$('share').hidden=true;queued=0;grid=empty();score=0;level=1;cleared=0;maxChain=0;charges=2;popups=[];shake=0;nextP=randPair();spawn();}
-function spawn(){const n=nextP;nextP=randPair();piece={x:4,y:0,r:0,a:n.a,b:n.b};timer=0;
+function reset(){$('share').hidden=true;queued=0;grid=empty();score=0;dispScore=0;level=1;cleared=0;maxChain=0;charges=2;popups=[];parts=[];big=null;fever=0;feverT=0;flashA=0;shake=0;
+  if(mode==='puzzle'){const st=STG[stage];for(let i=0;i<81;i++){const k='rybc'.indexOf(st[0][i]);if(k>=0)grid[Math.floor(i/9)][i%9]=k}queue=st[1].map(([a,b])=>({a,b}));charges=st[2];nextP=queue.shift()}
+  else{queue=null;nextP=randPair()}
+  timeLeft=mode==='time'?120*60:0;riseCnt=0;spawn();}
+function spawn(){const n=nextP;
+  if(mode==='puzzle'){nextP=queue.length?queue.shift():null;if(!n){piece=null;state='play';if(charges<=0)puzzleFail();return}}else nextP=randPair();
+  piece={x:4,y:0,r:0,a:n.a,b:n.b};timer=0;
   if(!valid(piece)){gameOver();return}state='play'}
-function saveHi(){if(score>hi){hi=score;try{localStorage.setItem('gururi-hi',hi)}catch(e){}}}
-function gameOver(){state='over';saveHi();bgmStop();snd('over');buzz([60,60,120]);makeShare()}
+function saveHi(){if(mode!=='puzzle'&&score>hi){hi=score;try{localStorage.setItem(hiKey(),hi)}catch(e){}}}
+function gameOver(){if(mode==='puzzle'){puzzleFail();return}state='over';saveHi();bgmStop();snd(mode==='time'&&timeLeft<=0?'timeup':'over');buzz([60,60,120]);makeShare()}
+function puzzleFail(){state='fail';bgmStop();snd('over');buzz([60,60,120])}
+function puzzleClear(){state='pclear';if(!solved.includes(stage)){solved.push(stage);try{localStorage.setItem('gururi-puz',JSON.stringify(solved))}catch(e){}}
+  bgmStop();snd('fanfare');buzz([30,40,30,40,120]);fireworks();big={txt:L('stageClear'),t:0,rainbow:1};renderStage();makeShare()}
+function loadHi(){try{hi=+localStorage.getItem(hiKey())||0}catch(e){hi=0}}
 
 // ===== 操作 =====
-function move(dx){if(state!=='play')return;const p={...piece,x:piece.x+dx};if(valid(p)){piece=p;snd('move')}}
-function spinPair(d=1){if(state!=='play')return;const r=(piece.r+d+4)%4;
+function move(dx){if(state!=='play'||!piece)return;const p={...piece,x:piece.x+dx};if(valid(p)){piece=p;snd('move')}}
+function spinPair(d=1){if(state!=='play'||!piece)return;const r=(piece.r+d+4)%4;
   for(const [kx,ky] of [[0,0],[-1,0],[1,0],[0,-1]]){const p={...piece,r,x:piece.x+kx,y:piece.y+ky};if(valid(p)){piece=p;snd('move');return}}}
-function softDrop(){if(state!=='play')return;const p={...piece,y:piece.y+1};if(valid(p)){piece=p;score+=1}else lock()}
-function hardDrop(){if(state!=='play')return;while(valid({...piece,y:piece.y+1})){piece.y++;score+=2}lock()}
+function softDrop(){if(state!=='play'||!piece)return;const p={...piece,y:piece.y+1};if(valid(p)){piece=p;score+=1}else lock()}
+function hardDrop(){if(state!=='play'||!piece)return;while(valid({...piece,y:piece.y+1})){piece.y++;score+=2}lock()}
 function lock(){
   const cs=cellsOf(piece);
   if(cs.some(([x,y])=>y<0)){
     // 上にはみ出したまま止まったらゲームオーバー
     cs.forEach(([x,y,c])=>{if(y>=0)grid[y][x]=c});gameOver();return}
   cs.forEach(([x,y,c])=>grid[y][x]=c);snd('lock');
-  piece=null;keepPiece=false;rotBonus=false;chain=0;startResolve();
+  piece=null;keepPiece=false;rotBonus=false;chain=0;if(mode!=='puzzle'&&!feverT)riseCnt++;startResolve();
 }
 function rotateBoard(dir){
-  if(state!=='play'||charges<=0)return;
-  charges--;state='rotating';anim={t:0,dir,dur:22};snd('rotate');buzz(25);
+  if(state!=='play'||(charges<=0&&!feverT))return;
+  if(!feverT)charges--;state='rotating';anim={t:0,dir,dur:22};snd('rotate');buzz(25);
 }
 function applyRotation(dir){
   const g=empty();
@@ -232,7 +274,7 @@ function gravityStep(){let moved=false;
   return moved}
 function findGroups(){
   const seen=empty(),out=[];
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=grid[y][x];if(c===null||seen[y][x])continue;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=grid[y][x];if(c===null||c===ROCK||seen[y][x])continue;
     const st=[[x,y]],g=[];seen[y][x]=1;
     while(st.length){const [a,b]=st.pop();g.push([a,b]);
       for(const [dx,dy] of OFF){const u=a+dx,v=b+dy;if(u>=0&&u<N&&v>=0&&v<N&&!seen[v][u]&&grid[v][u]===c){seen[v][u]=1;st.push([u,v])}}}
@@ -245,32 +287,49 @@ function resolveTick(){
     const groups=findGroups();
     if(groups.length){
       chain++;maxChain=Math.max(maxChain,chain);
-      const n=groups.reduce((s,g)=>s+g.length,0),mult=chain*(rotBonus?2:1)*(1+(groups.length-1)*.5);
-      const gain=Math.round(n*10*mult);score+=gain;cleared+=n;level=1+Math.floor(cleared/40);
-      charges=Math.min(MAXCH,charges+1);
+      const n=groups.reduce((s,g)=>s+g.length,0),mult=chain*(rotBonus?3:1)*(1+(groups.length-1)*.5);
+      const gain=Math.round(n*10*mult*(feverT?2:1));score+=gain;cleared+=n;level=1+Math.floor(cleared/40);
+      if(mode!=='puzzle'){charges=Math.min(MAXCH,charges+1);if(!feverT){fever=Math.min(100,fever+(n*1.6+chain*chain*5)*(rotBonus?2.5:1));if(fever>=100)startFever()}}
+      if(chain>=2){big={txt:L('chainBig')(chain),t:0,rainbow:chain>=4};hitstop=Math.min(12,2+chain*2);flashA=Math.min(.55,.08*chain)}
       award(0);if(chain>=3)award(1);if(chain>=5)award(2);if(rotBonus)award(3);if(rotBonus&&chain>=3)award(4);checkScoreBadges();
-      flash={cells:groups.flat(),t:0};state='clear';shake=Math.min(12,4+chain*2);
-      const [fx,fy]=groups[0][0];popups.push({x:fx*CELL+CELL/2,y:fy*CELL,t:0,txt:(chain>1?L('chain')(chain):'')+(rotBonus?L('spin'):'')+'+'+gain});
-      snd('clear',chain);buzz(chain>1?[20,40,20+chain*10]:20);return}
+      const cells=groups.flat(),key=new Set(cells.map(([x,y])=>x+','+y));let rk=0;
+      for(const [x,y] of groups.flat())for(const [dx,dy] of OFF){const u=x+dx,v=y+dy;if(u>=0&&u<N&&v>=0&&v<N&&grid[v][u]===ROCK&&!key.has(u+','+v)){key.add(u+','+v);cells.push([u,v]);rk++}}
+      if(rk){const rb=rk*50*(rotBonus?3:1)*(feverT?2:1);score+=rb}
+      flash={cells,t:0};state='clear';shake=Math.min(12,4+chain*2);
+      const [fx,fy]=groups[0][0];popups.push({x:fx*CELL+CELL/2,y:fy*CELL,t:0,txt:(chain>1?L('chain')(chain):'')+(rotBonus?L('spin'):'')+(rk?L('rocks')(rk):'')+'+'+gain});
+      snd('clear',chain);if(chain>=2)snd('chainv',chain);buzz(chain>1?[20,40,20+chain*10]:20);return}
     // 落ち着いた
-    if(keepPiece){state='play';keepPiece=false}else spawn();
+    if(mode==='puzzle'&&boardEmpty()){puzzleClear();return}
+    if(mode!=='puzzle'&&cleared>0&&chain>0&&boardEmpty()){const b=3000*(feverT?2:1);score+=b;big={txt:L('allClear'),t:0,rainbow:1};popups.push({x:S/2,y:S*.62,t:0,txt:'+'+b});fireworks();snd('fanfare');buzz([30,40,30,40,120]);flashA=.6}
+    if(keepPiece){state='play';keepPiece=false}else{if(mode!=='puzzle'&&riseCnt>=riseEvery()){riseCnt=0;if(!riseRow())return}spawn()}
     if(queued&&state==='play'){const d=queued;queued=0;rotateBoard(d)}
+    if(mode==='puzzle'&&state==='play'&&!piece&&charges<=0)puzzleFail();
   }else if(state==='clear'){
-    if(++flash.t>=22){flash.cells.forEach(([x,y])=>grid[y][x]=null);flash=null;state='settle';anim={t:0}}
+    if(++flash.t>=22){flash.cells.forEach(([x,y])=>{burst(x,y,grid[y][x]);grid[y][x]=null});flash=null;state='settle';anim={t:0}}
   }
 }
 
 // ===== 毎フレーム =====
+function burst(x,y,c){const col=c===ROCK?'#8fa3ab':COLS[c];for(let i=0;i<(c===ROCK?6:9);i++){const a=Math.random()*Math.PI*2,v=2+Math.random()*5;parts.push({x:x*CELL+CELL/2,y:y*CELL+CELL/2,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,c:col,t:0,life:30+Math.random()*25,s:3+Math.random()*5})}}
+function fireworks(){for(let k=0;k<6;k++){const cx0=S*(.15+Math.random()*.7),cy0=S*(.15+Math.random()*.45),col=COLS[k%4];for(let i=0;i<26;i++){const a=i/26*Math.PI*2,v=3+Math.random()*3;parts.push({x:cx0,y:cy0,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c:col,t:-k*6,life:55,s:4})}}}
+function startFever(){feverT=600;fever=100;big={txt:L('fever'),t:0,rainbow:1};flashA=.5;snd('fever');buzz([30,30,30,30,90]);charges=MAXCH}
 function update(){
+  fc++;flashA*=.9;if(big)big.t++;if(big&&big.t>80)big=null;
+  parts.forEach(p=>{p.t++;if(p.t>0){p.x+=p.vx;p.y+=p.vy;p.vy+=.25;p.vx*=.98}});parts=parts.filter(p=>p.t<p.life);
+  dispScore+=Math.ceil((score-dispScore)*.25);if(dispScore>score)dispScore=score;
+  if(hitstop>0){hitstop--;return}
+  if(live()){if(mode==='time'&&--timeLeft<=0){timeLeft=0;gameOver();return}if(feverT>0&&--feverT===0)fever=0}
   if(shake>0)shake-=.5;
   popups.forEach(p=>p.t++);popups=popups.filter(p=>p.t<(p.badge?90:60));
-  if(state==='play'){if(++timer>=Math.max(6,42-level*4)){timer=0;const p={...piece,y:piece.y+1};if(valid(p))piece=p;else lock()}}
+  if(state==='play'&&piece&&mode!=='puzzle'){if(++timer>=Math.max(6,42-level*4)){timer=0;const p={...piece,y:piece.y+1};if(valid(p))piece=p;else lock()}}
   else if(state==='rotating'){if(++anim.t>=anim.dur)applyRotation(anim.dir)}
   else if(state==='settle'||state==='clear')resolveTick();
 }
 
 // ===== 描画 =====
 function gem(g,x,y,s,c,alpha=1){
+  if(c===ROCK){g.globalAlpha=alpha;const p=s*.06;g.fillStyle='#5d7079';g.beginPath();g.roundRect(x+p,y+p,s-2*p,s-2*p,s*.12);g.fill();g.fillStyle='#7d929b';g.beginPath();g.roundRect(x+p*2,y+p*2,s-4*p,(s-4*p)*.35,s*.08);g.fill();
+    g.strokeStyle='#33434a';g.lineWidth=Math.max(1,s*.05);g.beginPath();g.moveTo(x+s*.3,y+s*.45);g.lineTo(x+s*.5,y+s*.62);g.lineTo(x+s*.45,y+s*.82);g.moveTo(x+s*.5,y+s*.62);g.lineTo(x+s*.72,y+s*.55);g.stroke();g.globalAlpha=1;return}
   g.globalAlpha=alpha;const p=s*.08,r=s*.22;
   g.fillStyle=COLS[c];g.beginPath();g.roundRect(x+p,y+p,s-2*p,s-2*p,r);g.fill();
   g.fillStyle='#ffffff44';g.beginPath();g.roundRect(x+p*2,y+p*2,s-4*p,(s-4*p)*.42,r*.7);g.fill();
@@ -282,7 +341,7 @@ function gem(g,x,y,s,c,alpha=1){
   g.fill();g.globalAlpha=1;
 }
 function drawBoardContent(){
-  cx.fillStyle='#0a1d27';cx.fillRect(0,0,S,S);
+  cx.fillStyle=feverT?'hsl('+((fc*4)%360)+',55%,'+(13+Math.sin(fc*.3)*3)+'%)':'#0a1d27';cx.fillRect(0,0,S,S);
   cx.strokeStyle='#ffffff0d';cx.lineWidth=1;
   for(let i=1;i<N;i++){cx.beginPath();cx.moveTo(i*CELL,0);cx.lineTo(i*CELL,S);cx.moveTo(0,i*CELL);cx.lineTo(S,i*CELL);cx.stroke()}
   const fl=flash?new Set(flash.cells.map(([x,y])=>x+','+y)):null;
@@ -307,23 +366,34 @@ function draw(){
     cellsOf(piece).forEach(([x,y,c])=>{if(y>=0)gem(cx,x*CELL,y*CELL,CELL,c)});
   }
   cx.restore();
+  for(const p of parts){if(p.t<0)continue;cx.globalAlpha=Math.max(0,1-p.t/p.life);cx.fillStyle=p.c;cx.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s)}cx.globalAlpha=1;
+  if(flashA>.02){cx.fillStyle='rgba(255,255,255,'+flashA+')';cx.fillRect(0,0,S,S)}
+  // 上の帯：フィーバーゲージ / 残り時間 / パズルの残り手数
+  if(mode!=='puzzle'&&state!=='title'){const w=feverT?feverT/600:fever/100;cx.fillStyle='#ffffff14';cx.fillRect(0,0,S,6);cx.fillStyle=feverT?'hsl('+((fc*8)%360)+',90%,60%)':(fever>80&&fc%20<10?'#fff':'#ff6b6b');cx.fillRect(0,0,S*w,6)}
+  cx.textAlign='left';cx.font='800 15px "M PLUS Rounded 1c",sans-serif';cx.fillStyle='#effaf7cc';
+  if(mode==='time'&&state!=='title'){const s=Math.ceil(timeLeft/60);cx.fillStyle=s<=10&&fc%30<15?'#ff6b6b':'#effaf7cc';cx.fillText('⏱ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),10,26)}
+  if(mode!=='puzzle'&&live()){const k=riseEvery()-riseCnt;cx.textAlign='right';cx.fillStyle=feverT?'#ffd166':k<=1&&fc%20<10?'#ff6b6b':'#effaf7aa';cx.fillText(feverT?'FEVER ×2':L('riseIn')(k),S-10,26);cx.textAlign='left'}
+  if(mode==='puzzle'&&state!=='title')cx.fillText('STAGE '+(stage+1)+'  '+L('pairsLeft')((piece?1:0)+(nextP?1:0)+(queue?queue.length:0)),10,26);
   cx.textAlign='center';
+  if(big){const t=big.t,sc=t<8?.4+t/8*.9:t<14?1.3-(t-8)/6*.3:1,a=t>55?Math.max(0,1-(t-55)/25):1;cx.save();cx.globalAlpha=a;cx.translate(S/2,S*.42);cx.scale(sc,sc);cx.font='900 46px "M PLUS Rounded 1c",sans-serif';cx.lineWidth=10;cx.strokeStyle='#071620';cx.strokeText(big.txt,0,0);cx.fillStyle=big.rainbow?'hsl('+((fc*10)%360)+',95%,65%)':'#ffd166';cx.fillText(big.txt,0,0);cx.restore();cx.globalAlpha=1}
   for(const p of popups){if(p.t<0)continue;cx.globalAlpha=p.badge?Math.min(1,(90-p.t)/30):1-p.t/60;if(p.badge){cx.font='800 20px "M PLUS Rounded 1c",sans-serif';cx.fillStyle='#ffd166';cx.strokeStyle='#071620';cx.lineWidth=6;cx.strokeText(p.txt,S/2,p.y);cx.fillText(p.txt,S/2,p.y);continue}cx.font='800 22px "M PLUS Rounded 1c",sans-serif';cx.fillStyle='#fff';cx.strokeStyle='#071620';cx.lineWidth=5;const y=Math.max(30,p.y-p.t*.8);cx.strokeText(p.txt,Math.min(S-90,Math.max(90,p.x)),y);cx.fillText(p.txt,Math.min(S-90,Math.max(90,p.x)),y)}
   cx.globalAlpha=1;
   const ov=(t1,t2,t3)=>{cx.fillStyle='#071620d9';cx.fillRect(0,0,S,S);cx.font='800 40px "M PLUS Rounded 1c",sans-serif';cx.fillStyle='#ffd166';cx.fillText(t1,S/2,S*.4);cx.font='500 17px "M PLUS Rounded 1c",sans-serif';cx.fillStyle='#effaf7';cx.fillText(t2,S/2,S*.5);if(t3)cx.fillText(t3,S/2,S*.58)};
-  if(state==='title'){ov(L('name'),L('tSub'),L('tStart'));if(touchUI){cx.font='500 14px "M PLUS Rounded 1c",sans-serif';cx.fillStyle='#9cc3c4';L('tTouch').forEach((t,i)=>cx.fillText(t,S/2,S*.7+i*22))}}
+  if(state==='title'){ov(L(mode==='endless'?'mEndless':mode==='time'?'mTime':'mPuzzle'),L('mSub')[mode],mode==='puzzle'?'STAGE '+(stage+1)+' — '+L('tStart'):L('tStart'));if(touchUI){cx.font='500 14px "M PLUS Rounded 1c",sans-serif';cx.fillStyle='#9cc3c4';L('tTouch').forEach((t,i)=>cx.fillText(t,S/2,S*.7+i*22))}}
   if(state==='pause')ov('PAUSE',L('pResume'));
-  if(state==='over')ov('GAME OVER',L('over')(score.toLocaleString(),maxChain),L('retry'));
+  if(state==='pclear')ov(stage>=STG.length-1?L('allStages'):'STAGE '+(stage+1)+' CLEAR!',L('stageClear'),L('tapNext'));
+  if(state==='fail')ov(L('fail'),'STAGE '+(stage+1),L('tapRetry'));
+  if(state==='over')ov(mode==='time'&&timeLeft<=0?L('timeUp'):'GAME OVER',L('over')(score.toLocaleString(),maxChain),L('retry'));
   // つぎ
   nx.clearRect(0,0,56,56);if(nextP){gem(nx,14,2,26,nextP.b);gem(nx,14,28,26,nextP.a)}
 }
 let last='';
-function hud(){const s=[score,hi,maxChain,level,charges,state].join();if(s===last)return;last=s;
-  $('score').textContent=score.toLocaleString();$('hi').textContent=Math.max(hi,score).toLocaleString();
+function hud(){const s=[dispScore,hi,maxChain,level,charges,state,mode].join();if(s===last)return;last=s;
+  $('score').textContent=dispScore.toLocaleString();$('hi').textContent=Math.max(hi,score).toLocaleString();
   $('maxc').textContent=maxChain;$('lv').textContent=level;
   $('charges').innerHTML=Array.from({length:MAXCH},(_,i)=>'<i class="'+(i<charges?'on':'')+'"></i>').join('');
   $('pauseBtn').textContent=state==='pause'?L('resume'):L('pause');
-  $('mscore').textContent=score.toLocaleString();$('mcharges').innerHTML=$('charges').innerHTML;$('mchain').textContent=maxChain?L('maxc')+' '+maxChain:'';}
+  $('mscore').textContent=dispScore.toLocaleString();$('mcharges').innerHTML=$('charges').innerHTML;$('mchain').textContent=maxChain?L('maxc')+' '+maxChain:'';}
 
 // ===== 音（効果音もBGMもその場で合成） =====
 let AC=null,MASTER=null,MUS=null,soundOn=true;try{soundOn=localStorage.getItem('gururi-sound')!=='off'}catch(e){}
@@ -343,6 +413,11 @@ function snd(kind,n=1){
   if(kind==='clear'){const base=[523,587,659,784,880,988,1047][Math.min(6,n-1)];osc(base,t,.25,.11);osc(base*1.5,t+.07,.3,.07)}
   if(kind==='badge'){[784,988,1175,1568].forEach((f,i)=>osc(f,t+i*.08,.3,.07,'square'))}
   if(kind==='over')osc(330,t,.8,.13,'sawtooth',80);
+  if(kind==='rise'){osc(70,t,.35,.2,'sawtooth',40);noise(t,.25,.15,200)}
+  if(kind==='timeup'){[880,660,440].forEach((f,i)=>osc(f,t+i*.15,.3,.1,'square'))}
+  if(kind==='chainv'){const k=Math.min(n,8);for(let i=0;i<k;i++)osc(NT(72+[0,4,7,12,16,19,24,28][i]),t+.05+i*.045,.18,.05,'square')}
+  if(kind==='fever'){[0,4,7,12,16,19,24].forEach((d,i)=>osc(NT(67+d),t+i*.06,.35,.08,'square'));osc(110,t,.6,.12,'sawtooth',880)}
+  if(kind==='fanfare'){[[72,0],[76,.12],[79,.24],[84,.36],[79,.52],[84,.62]].forEach(([m,d])=>{osc(NT(m),t+d,.35,.09,'square');osc(NT(m-12),t+d,.35,.06,'triangle')})}
 }
 // BGM：夜のおもちゃ箱っぽい、明るめのループ（16小節）。レベルが上がると少しずつ速くなる
 const NT=n=>440*Math.pow(2,(n-69)/12);
@@ -350,12 +425,13 @@ const PROG=[[48,52,55,59],[45,48,52,55],[41,45,48,52],[43,47,50,53],[48,52,55,59
 const MEL=[[76,,79,,81,79,76,,74,,76,,72,,,,],[72,,76,,79,,76,74,72,,69,,72,,,,],[69,,72,,77,,76,74,72,,74,,76,,,,],[74,,71,,74,,77,76,74,,71,,67,,,,],
            [76,,79,,84,,83,81,79,,81,,79,76,,,],[72,,76,,81,,79,76,74,,72,,69,,,,],[77,,76,,74,,72,,74,,76,,77,,79,],[79,,77,,76,,74,,71,,74,,72,,,,]];
 let bgmOn=false,bgmStep=0,bgmNext=0,bgmTimer=null;
-function bgmTick(){if(!AC)return;const bpm=126+Math.min(9,level-1)*3,st=60/bpm/4;
-  while(bgmNext<AC.currentTime+.15){const t=bgmNext,i=bgmStep%128,bar=Math.floor(i/16)%8,s=i%16,ch=PROG[bar];
+function bgmTick(){if(!AC)return;const fv=feverT>0,bpm=(fv?152:126)+Math.min(9,level-1)*3,st=60/bpm/4,tp=fv?5:0;
+  while(bgmNext<AC.currentTime+.15){const t=bgmNext,i=bgmStep%128,bar=Math.floor(i/16)%8,s=i%16,ch=PROG[bar].map(v=>v+tp);
+    if(fv&&s%2===0)osc(NT(ch[(s/2)%4]+24),t,st*.8,.03,'square',null,MUS);
     if(s%4===0)osc(NT(ch[0]-12),t,st*3.5,.16,'triangle',null,MUS);
     if(s%4===2)osc(NT(ch[0]),t,st*1.5,.07,'triangle',null,MUS);
     osc(NT(ch[s%4]+12),t,st*.9,.035,'square',null,MUS);
-    const m=MEL[bar][s];if(m)osc(NT(m),t,st*(MEL[bar][s+1]?1.6:3),.07,'triangle',null,MUS);
+    const m=MEL[bar][s];if(m)osc(NT(m+tp),t,st*(MEL[bar][s+1]?1.6:3),.07,'triangle',null,MUS);
     if(s%8===0){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.0001,t+.15);o.connect(g);g.connect(MUS);o.start(t);o.stop(t+.17)}
     if(s%8===4)noise(t,.12,.12,1500);
     if(s%2===1)noise(t,.03,.04,7000);
@@ -373,6 +449,8 @@ let resumeTo='play';
 addEventListener('keydown',e=>{
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();
   if(e.code==='KeyM'&&(state==='title'||state==='over')){setSound(!soundOn);return}
+  if(state==='pclear'||state==='fail'){if(e.code==='Enter'||e.code==='Space')afterPuzzle();return}
+  if(e.code==='KeyR'&&mode==='puzzle'){start();return}
   if(state==='title'||state==='over'){if(e.code==='Enter'||e.code==='Space')start();return}
   if(e.code==='KeyP'||e.code==='Escape'){toggle();return}
   if(e.code==='KeyM'){setSound(!soundOn);return}
@@ -382,7 +460,7 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyQ')rotateBoard(-1);else if(e.code==='KeyE')rotateBoard(1);
 });
 $('pad').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();askMotion();
-  if(state==='title'||state==='over'){start();return}rotateBoard(b.dataset.k==='rotL'?-1:1)});
+  if(state==='title'||state==='over'){start();return}if(state==='pclear'||state==='fail'){afterPuzzle();return}rotateBoard(b.dataset.k==='rotL'?-1:1)});
 
 // ===== タッチ操作：盤の上でスワイプ・タップ・はらう =====
 let touchUI=matchMedia('(hover:none)').matches,G=null;const pts=new Map();
@@ -400,6 +478,7 @@ $('box').addEventListener('pointermove',e=>{if(!G||G.multi||!pts.has(e.pointerId
 function endG(e){if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(!G)return;
   if(G.multi){if(pts.size===0){G=null;if(['play','settle','clear','rotating','pause'].includes(state))toggle()}return}
   const p=boardPos(e),dx=p.x-G.x0,dy=p.y-G.y0,dt=performance.now()-G.t0,g=G;G=null;
+  if(state==='pclear'||state==='fail'){if(Math.hypot(dx,dy)<20)afterPuzzle();return}
   if(state==='title'||state==='over'){if(Math.hypot(dx,dy)<20)start();return}
   if(state==='pause'){toggle();return}
   if(state!=='play'){if(g.mode==='u'&&dt<400)queued=g.x0<g.w/2?-1:1;return}
@@ -428,11 +507,23 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(['play'
 $('soundBtn').addEventListener('click',e=>{e.currentTarget.blur();setSound(!soundOn)});
 
 // ===== シェア =====
-function makeShare(){const t=L('share')(score.toLocaleString(),maxChain,owned.length);$('shText').value=t+'\n'+URL_GAME;
+function makeShare(){const t=mode==='puzzle'?L('sharePuz')(stage+1):L('share')(score.toLocaleString(),maxChain,owned.length);$('shText').value=t+'\n'+URL_GAME;
   $('shX').href='https://twitter.com/intent/tweet?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(URL_GAME);
   $('shLine').href='https://social-plugins.line.me/lineit/share?url='+encodeURIComponent(URL_GAME)+'&text='+encodeURIComponent(t);
   $('shCopy').textContent=L('copy');$('share').hidden=false}
 $('shCopy').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText($('shText').value);b.textContent=L('copied')}catch(err){b.textContent=L('hold');$('shText').select()}});
+
+// ===== モード選択・パズルのステージ =====
+function afterPuzzle(){if(state==='pclear'&&stage<STG.length-1)stage++;renderStage();start()}
+function maxStage(){let m=0;while(m<STG.length-1&&solved.includes(m))m++;return m}
+function renderStage(){document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+  $('stageSel').hidden=mode!=='puzzle';$('stLabel').textContent='STAGE '+(stage+1)+' / '+STG.length+(solved.includes(stage)?' ✓':'');
+  $('stPrev').disabled=stage<=0;$('stNext').disabled=stage>=Math.max(maxStage(),...solved.map(v=>Math.min(STG.length-1,v+1)))}
+function setMode(m){mode=m;try{localStorage.setItem('gururi-mode',m)}catch(e){}bgmStop();loadHi();if(m==='puzzle')stage=maxStage();state='title';grid=empty();piece=null;nextP=null;queue=null;parts=[];big=null;feverT=0;fever=0;$('share').hidden=true;renderStage();last=''}
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.blur();setMode(b.dataset.m)});
+$('stPrev').addEventListener('click',e=>{e.currentTarget.blur();if(stage>0){stage--;renderStage();start()}});
+$('stNext').addEventListener('click',e=>{e.currentTarget.blur();if(!$('stNext').disabled){stage++;renderStage();start()}});
+$('stRetry').addEventListener('click',e=>{e.currentTarget.blur();start()});
 
 // ===== 画面の文言を今の言語にする =====
 function applyLang(){document.documentElement.lang=lang;document.title=L('doc');$('ttl').innerHTML=L('ttl');
@@ -442,7 +533,7 @@ function applyLang(){document.documentElement.lang=lang;document.title=L('doc');
   if(state==='over')makeShare();last=''}
 $('langBtn').addEventListener('click',e=>{e.currentTarget.blur();lang=lang==='ja'?'en':'ja';try{localStorage.setItem('beg-lang',lang)}catch(err){}applyLang()});
 
-reset();state='title';applyLang();
+if(mode==='puzzle')stage=maxStage();loadHi();reset();state='title';renderStage();applyLang();
 requestAnimationFrame(loop);
 if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
