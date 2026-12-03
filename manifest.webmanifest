@@ -1,0 +1,18 @@
+{
+  "name": "ぐるりドロップ / Gururi Drop",
+  "short_name": "ぐるりドロップ",
+  "description": "盤面を90度回して連鎖を起こす落ちものパズル。A falling-block puzzle where you spin the board.",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1f2a",
+  "theme_color": "#0b1f2a",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
