@@ -161,8 +161,8 @@ const TX={
   h3:'<kbd>Q</kbd> 盤を左に回す　<kbd>E</kbd> 盤を右に回す',h4:'<kbd>P</kbd> 一時停止　<kbd>M</kbd> 音のON/OFF',
   note:'下から岩がせり上がってくる。盤を回すと岩の壁が横に倒れて道がひらく。回転で起きた消去はスコア3倍・フィーバーゲージも大きくたまる。岩は隣で宝石を消すと壊れる。一番上の出口がふさがるとゲームオーバー。',support:'☕ 開発者を応援する',
   rotL:'⟲ 盤を左へ',rotR:'盤を右へ ⟳',
-  g1:'↔ スワイプ：移動',g2:'左右タップ：ペア回転',g3:'↓ 下へはらう：一気に落とす',g4:'↑ 上へはらう：盤を回す',g5:'📱 スマホをひねる：盤を回す',g6:'2本指タップ：一時停止',
-  gyro:on=>'ひねり回転：'+(on?'ON':'OFF'),vib:on=>'振動：'+(on?'ON':'OFF'),
+  g1:'↔ スワイプ：移動',g2:'左右タップ：ペア回転',g3:'↓ 下へはらう：一気に落とす',g4:'↑ 上へはらう：盤を回す',g5:'📱 スマホを左右にひねる／かたむける：盤を回す',g6:'2本指タップ：一時停止',
+  gyro:on=>'ひねり回転：'+(on?'ON':'OFF'),gyroNo:'ひねり回転：許可されていません',vib:on=>'振動：'+(on?'ON':'OFF'),
   tTouch:['スワイプで移動・左右タップで回転','下へはらうと落下・スマホをひねると盤が回る'],
   tSub:'盤を回して、連鎖を起こせ',
   mEndless:'エンドレス',mTime:'タイムアタック',mPuzzle:'パズル',stages:'ステージ',hintBtn:'💡 ヒント',hintOn:'💡 ヒント表示中',hOff:'↶ で戻すとヒントが出ます',hR:'盤を右へ ⟳',hL:'⟲ 盤を左へ',undoBtn:'↶ 1手戻す',
@@ -188,8 +188,8 @@ const TX={
   h3:'<kbd>Q</kbd> Spin board left　<kbd>E</kbd> Spin board right',h4:'<kbd>P</kbd> Pause　<kbd>M</kbd> Sound on/off',
   note:'Rocks rise from the bottom. Spin the board and the rock wall tips over sideways, opening space. Clears caused by a spin score triple and fill the Fever gauge much faster. Rocks break when gems next to them are cleared. If the exit at the top is blocked, it\'s game over.',support:'☕ Support the developer',
   rotL:'⟲ Spin left',rotR:'Spin right ⟳',
-  g1:'↔ Swipe: move',g2:'Tap left/right: rotate pair',g3:'↓ Flick down: hard drop',g4:'↑ Flick up: spin board',g5:'📱 Twist your phone: spin board',g6:'Two-finger tap: pause',
-  gyro:on=>'Twist to spin: '+(on?'ON':'OFF'),vib:on=>'Vibration: '+(on?'ON':'OFF'),
+  g1:'↔ Swipe: move',g2:'Tap left/right: rotate pair',g3:'↓ Flick down: hard drop',g4:'↑ Flick up: spin board',g5:'📱 Twist or tilt your phone: spin board',g6:'Two-finger tap: pause',
+  gyro:on=>'Twist to spin: '+(on?'ON':'OFF'),gyroNo:'Twist to spin: not allowed',vib:on=>'Vibration: '+(on?'ON':'OFF'),
   tTouch:['Swipe to move, tap left/right to rotate','Flick down to drop, twist your phone to spin'],
   tSub:'Spin the board, start a chain',
   mEndless:'Endless',mTime:'Time Attack',mPuzzle:'Puzzle',stages:'Stages',hintBtn:'💡 Hint',hintOn:'💡 Hint on',hOff:'Undo (↶) to see the hint',hR:'Spin right ⟳',hL:'⟲ Spin left',undoBtn:'↶ Undo',
@@ -523,13 +523,21 @@ $('box').addEventListener('contextmenu',e=>e.preventDefault());
 
 // ===== ジャイロ：スマホをハンドルのようにひねると盤が回る =====
 let gyroOn=true,vibOn=true,motionAsked=false,lastTwist=0;try{gyroOn=localStorage.getItem('gururi-gyro')!=='off';vibOn=localStorage.getItem('gururi-vib')!=='off'}catch(e){}
-function askMotion(){if(motionAsked||!gyroOn)return;motionAsked=true;
-  if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function')DeviceMotionEvent.requestPermission().catch(()=>{})}
-addEventListener('devicemotion',e=>{if(!gyroOn||state!=='play')return;const r=e.rotationRate;if(!r||r.alpha==null)return;
-  const now=performance.now();if(now-lastTwist<700)return;
-  if(Math.abs(r.alpha)>200){lastTwist=now;rotateBoard(r.alpha>0?-1:1)}});
+// 向きセンサー（deviceorientation）の角度の変化の速さで判定。iPhoneはタップ時に許可を求める
+let motionDenied=false,lastO=null;
+function askMotion(){if(motionAsked||!gyroOn)return;
+  const P=window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission,M=window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission;
+  if(typeof P==='function'){motionAsked=true;P.call(DeviceOrientationEvent).then(s=>{motionDenied=s!=='granted';setToggles()}).catch(()=>{motionAsked=false});if(typeof M==='function')M.call(DeviceMotionEvent).catch(()=>{})}
+  else motionAsked=true}
+['touchend','click'].forEach(t=>document.addEventListener(t,askMotion,{passive:true}));
+function twist(dir){const now=performance.now();if(now-lastTwist<650)return;lastTwist=now;
+  if(state==='play')rotateBoard(dir);else if(live())queued=dir}
+addEventListener('deviceorientation',e=>{if(e.alpha==null&&e.gamma==null)return;const t=performance.now(),a=e.alpha||0,g=e.gamma||0;
+  if(lastO&&gyroOn){const dt=(t-lastO.t)/1000;if(dt>0&&dt<.25){const va=(((a-lastO.a)%360+540)%360-180)/dt,vg=(g-lastO.g)/dt;
+    const v=Math.abs(va)>=Math.abs(vg)?-va:vg;if(Math.abs(v)>170)twist(v>0?1:-1)}}
+  lastO={t,a,g}});
 function buzz(p){if(vibOn&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
-function setToggles(){$('gyroBtn').textContent=L('gyro')(gyroOn);$('vibBtn').textContent=L('vib')(vibOn)}
+function setToggles(){$('gyroBtn').textContent=motionDenied&&gyroOn?L('gyroNo'):L('gyro')(gyroOn);$('vibBtn').textContent=L('vib')(vibOn)}
 $('gyroBtn').addEventListener('click',e=>{e.currentTarget.blur();gyroOn=!gyroOn;try{localStorage.setItem('gururi-gyro',gyroOn?'on':'off')}catch(err){}if(gyroOn){motionAsked=false;askMotion()}setToggles()});
 $('vibBtn').addEventListener('click',e=>{e.currentTarget.blur();vibOn=!vibOn;try{localStorage.setItem('gururi-vib',vibOn?'on':'off')}catch(err){}buzz(30);setToggles()});
 $('startBtn').addEventListener('click',e=>{e.currentTarget.blur();start()});
