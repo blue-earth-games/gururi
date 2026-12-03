@@ -246,7 +246,7 @@ function reset(){$('share').hidden=true;queued=0;grid=empty();score=0;dispScore=
   timeLeft=mode==='time'?120*60:0;riseCnt=0;spawn();}
 function spawn(){const n=nextP;
   if(mode==='puzzle'){nextP=queue.length?queue.shift():null;if(!n){piece=null;state='play';if(charges<=0)puzzleFail();return}}else nextP=randPair();
-  piece={x:4,y:0,r:0,a:n.a,b:n.b};timer=0;
+  piece={x:4,y:0,r:0,a:n.a,b:n.b,id:++pidc};timer=0;
   if(!valid(piece)){gameOver();return}state='play'}
 function saveHi(){if(mode!=='puzzle'&&score>hi){hi=score;try{localStorage.setItem(hiKey(),hi)}catch(e){}}}
 function gameOver(){if(mode==='puzzle'){puzzleFail();return}state='over';saveHi();bgmStop();snd(mode==='time'&&timeLeft<=0?'timeup':'over');buzz([60,60,120]);makeShare()}
@@ -263,7 +263,7 @@ function softDrop(){if(state!=='play'||!piece)return;const p={...piece,y:piece.y
 function hardDrop(){if(state!=='play'||!piece)return;while(valid({...piece,y:piece.y+1})){piece.y++;score+=2}lock()}
 function snap(){if(mode==='puzzle')hist.push(JSON.stringify({g:grid,q:queue,n:nextP,p:piece&&{a:piece.a,b:piece.b},c:charges}))}
 function undo(){if(mode!=='puzzle'||!hist.length||!['play','fail'].includes(state))return;const s=JSON.parse(hist.pop());
-  path.pop();grid=s.g;queue=s.q;nextP=s.n;piece=s.p?{x:4,y:0,r:0,a:s.p.a,b:s.p.b}:null;charges=s.c;state='play';parts=[];big=null;flash=null;bgmStart();snd('move')}
+  path.pop();grid=s.g;queue=s.q;nextP=s.n;piece=s.p?{x:4,y:0,r:0,a:s.p.a,b:s.p.b,id:++pidc}:null;charges=s.c;state='play';parts=[];big=null;flash=null;bgmStart();snd('move')}
 function lock(){
   snap();if(mode==='puzzle')path.push([piece.x,piece.r]);
   const cs=cellsOf(piece);
@@ -495,18 +495,18 @@ $('pad').addEventListener('pointerdown',e=>{const b=e.target.closest('button');i
   if(state==='title'||state==='over'){start();return}if(state==='pclear'||state==='fail'){afterPuzzle();return}rotateBoard(b.dataset.k==='rotL'?-1:1)});
 
 // ===== タッチ操作：盤の上でスワイプ・タップ・はらう =====
-let touchUI=matchMedia('(hover:none)').matches,G=null;const pts=new Map();
+let pidc=0,touchUI=matchMedia('(hover:none)').matches,G=null;const pts=new Map();
 function boardPos(e){const r=$('box').getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,w:r.width}}
 $('box').addEventListener('pointerdown',e=>{e.preventDefault();if(e.pointerType!=='mouse')touchUI=true;askMotion();
   pts.set(e.pointerId,1);try{$('box').setPointerCapture(e.pointerId)}catch(err){}
   if(pts.size>=2){G={multi:true};return}
-  const p=boardPos(e);G={x0:p.x,y0:p.y,t0:performance.now(),w:p.w,px:piece?piece.x:0,mode:null,drops:0,lastY:p.y,lastT:performance.now(),vy:0}});
+  const p=boardPos(e);G={x0:p.x,y0:p.y,t0:performance.now(),w:p.w,px:piece?piece.x:0,pid:piece?piece.id:-1,mode:null,drops:0,lastY:p.y,lastT:performance.now(),vy:0}});
 $('box').addEventListener('pointermove',e=>{if(!G||G.multi||!pts.has(e.pointerId))return;const p=boardPos(e),dx=p.x-G.x0,dy=p.y-G.y0,cell=G.w/N,now=performance.now();
   G.vy=(p.y-G.lastY)/Math.max(1,now-G.lastT);G.lastY=p.y;G.lastT=now;
   if(!G.mode){if(Math.abs(dx)>cell*.35&&Math.abs(dx)>Math.abs(dy))G.mode='h';else if(dy>cell*.45&&dy>Math.abs(dx))G.mode='v';else if(dy<-cell*.45&&-dy>Math.abs(dx))G.mode='u'}
-  if(state!=='play')return;
+  if(state!=='play'||!piece||piece.id!==G.pid)return;
   if(G.mode==='h'){const target=G.px+Math.round(dx/(cell*.85));let guard=10;while(piece&&piece.x!==target&&guard--){const b=piece.x;move(Math.sign(target-piece.x));if(piece.x===b)break}}
-  else if(G.mode==='v'){const want=Math.floor((dy-cell*.45)/(cell*.7));while(G.drops<want&&state==='play'){softDrop();G.drops++}}});
+  else if(G.mode==='v'){const want=Math.floor((dy-cell*.45)/(cell*.7));while(G.drops<want&&state==='play'&&piece&&valid({...piece,y:piece.y+1})){piece={...piece,y:piece.y+1};score+=1;G.drops++}}});
 function endG(e){if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(!G)return;
   if(G.multi){if(pts.size===0){G=null;if(['play','settle','clear','rotating','pause'].includes(state))toggle()}return}
   const p=boardPos(e),dx=p.x-G.x0,dy=p.y-G.y0,dt=performance.now()-G.t0,g=G;G=null;
@@ -515,7 +515,7 @@ function endG(e){if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(!G)r
   if(state==='pause'){toggle();return}
   if(state!=='play'){if(g.mode==='u'&&dt<400)queued=g.x0<g.w/2?-1:1;return}
   if(!g.mode&&dt<350&&Math.hypot(dx,dy)<g.w/N*.5){spinPair(g.x0<g.w/2?-1:1);return}
-  if(g.mode==='v'&&(g.vy>.9||dy/dt>.9))hardDrop();
+  if(g.mode==='v'&&(g.vy>.9||dy/dt>.9)&&piece&&piece.id===g.pid)hardDrop();
   else if(g.mode==='u'&&dt<450)rotateBoard(g.x0<g.w/2?-1:1)}
 let queued=0;
 ['pointerup','pointercancel'].forEach(t=>$('box').addEventListener(t,endG));
