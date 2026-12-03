@@ -33,7 +33,7 @@ h1{font-weight:800;font-size:clamp(28px,4.5vw,40px);line-height:1.05;margin:0 0 
 h1 span{display:inline-block;transform:rotate(-8deg);color:var(--c1)}
 .sub{color:var(--dim);margin:0 0 16px;font-size:14px}
 .cab{display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);gap:18px;align-items:start}
-.boardBox{position:relative;aspect-ratio:1;width:100%;border-radius:18px;background:#071620;box-shadow:0 0 0 3px var(--line),0 0 0 8px #0d2733,0 18px 50px #0008;overflow:hidden;touch-action:manipulation}
+.boardBox{position:relative;aspect-ratio:1;width:100%;border-radius:18px;background:#071620;box-shadow:0 0 0 3px var(--line),0 0 0 8px #0d2733,0 18px 50px #0008;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .boardBox canvas{position:absolute;inset:0;width:100%;height:100%}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
 .stat{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;border-bottom:1px dashed var(--line)}
@@ -41,9 +41,15 @@ h1 span{display:inline-block;transform:rotate(-8deg);color:var(--c1)}
 .charges{display:flex;gap:6px}.charges i{width:22px;height:22px;border-radius:6px;border:2px solid var(--c1);display:block}.charges i.on{background:var(--c1);box-shadow:0 0 10px #ffd16688}
 .next{display:flex;align-items:center;justify-content:space-between;padding:8px 0}
 .next canvas{width:56px;height:56px}
-.pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.pad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.mhud{display:none;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;font-size:14px;color:var(--dim)}
+.mhud b{color:var(--ink);font-size:20px;font-variant-numeric:tabular-nums}
+.mhud .charges i{width:16px;height:16px}
+.touchHelp{list-style:none;padding:0;margin:10px 0 0;font-size:13px;color:var(--dim);display:none;grid-template-columns:1fr 1fr;gap:2px 10px}
+.toggles{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.toggles button{min-height:36px;padding:0 12px;border-radius:9px;border:0;font:800 13px "M PLUS Rounded 1c",sans-serif;cursor:pointer;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
 .pad button{min-height:52px;border:0;border-radius:12px;background:#1a4152;color:var(--ink);font:800 18px "M PLUS Rounded 1c",sans-serif;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.pad button.rot{background:var(--c1);color:#2a1f00;grid-column:span 2}
+.pad button.rot{background:var(--c1);color:#2a1f00;min-height:42px;font-size:15px}
 .pad button:active{filter:brightness(1.25)}
 button:focus-visible{outline:3px solid var(--c3);outline-offset:2px}
 .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
@@ -64,8 +70,8 @@ button:focus-visible{outline:3px solid var(--c3);outline-offset:2px}
 .kofi{display:block;margin-top:14px;padding:11px;border-radius:10px;text-align:center;font-weight:800;color:var(--ink);text-decoration:none;box-shadow:inset 0 0 0 2px var(--line)}
 .kofi:hover{box-shadow:inset 0 0 0 2px var(--c1);color:var(--c1)}
 .mobileOnly{display:none}
-@media(max-width:640px){.cab{grid-template-columns:minmax(0,1fr)}.mobileOnly{display:grid}.pcOnly{display:none}}
-@media(hover:none){.mobileOnly{display:grid}}
+@media(max-width:640px){.cab{grid-template-columns:minmax(0,1fr)}.mobileOnly{display:grid}.pcOnly{display:none}.mhud,.touchHelp{display:flex}.touchHelp{display:grid}.sub{display:none}}
+@media(hover:none){.mobileOnly{display:grid}.mhud{display:flex}.touchHelp{display:grid}}
 </style>
 </head>
 <body>
@@ -74,15 +80,17 @@ button:focus-visible{outline:3px solid var(--c3);outline-offset:2px}
   <p class="sub" data-i18n="sub">同じ色を4つ以上つなげると消える落ちものパズル。盤面をぐるっと90度回すと、重力の向きが変わって全部がいっせいに落ちる。回転で連鎖を起こせ。</p>
   <div class="cab">
     <div>
+      <div class="mhud" id="mhud"><span><span data-i18n="score">スコア</span> <b id="mscore">0</b></span><span id="mchain"></span><span class="charges" id="mcharges"></span></div>
       <div class="boardBox" id="box"><canvas id="cv"></canvas></div>
       <div class="pad mobileOnly" id="pad">
-        <button data-k="left" aria-label="左へ">←</button>
-        <button data-k="right" aria-label="右へ">→</button>
-        <button data-k="spin" aria-label="ペアを回す">↻</button>
-        <button data-k="down" aria-label="速く落とす">↓</button>
         <button data-k="rotL" class="rot" aria-label="盤を左に回す" data-i18n="rotL">⟲ 盤を左へ</button>
         <button data-k="rotR" class="rot" aria-label="盤を右に回す" data-i18n="rotR">盤を右へ ⟳</button>
       </div>
+      <ul class="touchHelp" id="touchHelp">
+        <li data-i18n="g1">↔ スワイプ：移動</li><li data-i18n="g2">左右タップ：ペア回転</li>
+        <li data-i18n="g3">↓ 下へはらう：一気に落とす</li><li data-i18n="g4">↑ 上へはらう：盤を回す</li>
+        <li data-i18n="g5">📱 スマホをひねる：盤を回す</li><li data-i18n="g6">2本指タップ：一時停止</li>
+      </ul>
     </div>
     <div class="panel">
       <div class="stat"><span data-i18n="score">スコア</span><b id="score">0</b></div>
@@ -92,6 +100,7 @@ button:focus-visible{outline:3px solid var(--c3);outline-offset:2px}
       <div class="stat"><span data-i18n="charges">盤回転（消すとたまる）</span><div class="charges" id="charges"></div></div>
       <div class="next"><span style="color:var(--dim);font-size:14px" data-i18n="next">つぎ</span><canvas id="nx" width="112" height="112"></canvas></div>
       <div class="btns"><button id="startBtn" data-i18n="start">スタート</button><button id="pauseBtn" class="alt">一時停止</button><button id="soundBtn" class="alt">音：ON</button><button id="langBtn" class="alt" type="button">EN</button></div>
+      <div class="toggles"><button id="gyroBtn" type="button">ひねり回転：ON</button><button id="vibBtn" type="button">振動：ON</button></div>
       <div class="share" id="share" hidden>
         <div class="bhead" style="margin-top:0"><span data-i18n="shareHead">結果をシェア</span></div>
         <textarea id="shText" readonly></textarea>
@@ -100,7 +109,7 @@ button:focus-visible{outline:3px solid var(--c3);outline-offset:2px}
       <div class="bhead"><span data-i18n="badges">バッジ</span><b id="bcount">0/8</b></div>
       <div class="badges" id="badges"></div>
       <ul class="help pcOnly">
-        <li data-i18n-html="h1"><kbd>←</kbd><kbd>→</kbd> 移動　<kbd>↑</kbd>/<kbd>X</kbd> ペアを回す</li>
+        <li data-i18n-html="h1"><kbd>←</kbd><kbd>→</kbd> 移動　<kbd>Z</kbd>/<kbd>X</kbd> ペアを回す</li>
         <li data-i18n-html="h2"><kbd>↓</kbd> 速く落とす　<kbd>Space</kbd> 一気に落とす</li>
         <li data-i18n-html="h3"><kbd>Q</kbd> 盤を左に回す　<kbd>E</kbd> 盤を右に回す</li>
         <li data-i18n-html="h4"><kbd>P</kbd> 一時停止　<kbd>M</kbd> 音のON/OFF</li>
@@ -129,10 +138,13 @@ const TX={
   score:'スコア',hi:'ハイスコア',maxc:'最大連鎖',lv:'レベル',charges:'盤回転（消すとたまる）',next:'つぎ',start:'スタート',
   pause:'一時停止',resume:'再開',sound:on=>on?'音：ON':'音：OFF',langBtn:'EN',langLabel:'Switch to English',
   shareHead:'結果をシェア',copy:'コピー',copied:'コピー済み',hold:'上の文を長押し',badges:'バッジ',
-  h1:'<kbd>←</kbd><kbd>→</kbd> 移動　<kbd>↑</kbd>/<kbd>X</kbd> ペアを回す',h2:'<kbd>↓</kbd> 速く落とす　<kbd>Space</kbd> 一気に落とす',
+  h1:'<kbd>←</kbd><kbd>→</kbd> 移動　<kbd>Z</kbd>/<kbd>X</kbd> ペアを回す',h2:'<kbd>↓</kbd> 速く落とす　<kbd>Space</kbd> 一気に落とす',
   h3:'<kbd>Q</kbd> 盤を左に回す　<kbd>E</kbd> 盤を右に回す',h4:'<kbd>P</kbd> 一時停止　<kbd>M</kbd> 音のON/OFF',
   note:'回転で起きた消去はスコア2倍。積み上がって一番上の出口がふさがるとゲームオーバー。',support:'☕ 開発者を応援する',
   rotL:'⟲ 盤を左へ',rotR:'盤を右へ ⟳',
+  g1:'↔ スワイプ：移動',g2:'左右タップ：ペア回転',g3:'↓ 下へはらう：一気に落とす',g4:'↑ 上へはらう：盤を回す',g5:'📱 スマホをひねる：盤を回す',g6:'2本指タップ：一時停止',
+  gyro:on=>'ひねり回転：'+(on?'ON':'OFF'),vib:on=>'振動：'+(on?'ON':'OFF'),
+  tTouch:['スワイプで移動・左右タップで回転','下へはらうと落下・スマホをひねると盤が回る'],
   tSub:'盤を回して、連鎖を起こせ',tStart:'Enter / タップでスタート',pResume:'P / タップで再開',
   over:(s,c)=>'スコア '+s+'　最大'+c+'連鎖',retry:'Enter / タップでもう一度',
   chain:n=>n+'連鎖 ',spin:'回転×2 ',gotBadge:n=>'バッジ獲得「'+n+'」',
@@ -145,10 +157,13 @@ const TX={
   score:'Score',hi:'High score',maxc:'Max chain',lv:'Level',charges:'Board spins (earn by clearing)',next:'Next',start:'Start',
   pause:'Pause',resume:'Resume',sound:on=>on?'Sound: ON':'Sound: OFF',langBtn:'日本語',langLabel:'日本語に切り替える',
   shareHead:'Share your result',copy:'Copy',copied:'Copied',hold:'Long-press the text above',badges:'Badges',
-  h1:'<kbd>←</kbd><kbd>→</kbd> Move　<kbd>↑</kbd>/<kbd>X</kbd> Rotate pair',h2:'<kbd>↓</kbd> Soft drop　<kbd>Space</kbd> Hard drop',
+  h1:'<kbd>←</kbd><kbd>→</kbd> Move　<kbd>Z</kbd>/<kbd>X</kbd> Rotate pair',h2:'<kbd>↓</kbd> Soft drop　<kbd>Space</kbd> Hard drop',
   h3:'<kbd>Q</kbd> Spin board left　<kbd>E</kbd> Spin board right',h4:'<kbd>P</kbd> Pause　<kbd>M</kbd> Sound on/off',
   note:'Clears caused by a board spin score double. If the stack blocks the exit at the top, it\'s game over.',support:'☕ Support the developer',
   rotL:'⟲ Spin left',rotR:'Spin right ⟳',
+  g1:'↔ Swipe: move',g2:'Tap left/right: rotate pair',g3:'↓ Flick down: hard drop',g4:'↑ Flick up: spin board',g5:'📱 Twist your phone: spin board',g6:'Two-finger tap: pause',
+  gyro:on=>'Twist to spin: '+(on?'ON':'OFF'),vib:on=>'Vibration: '+(on?'ON':'OFF'),
+  tTouch:['Swipe to move, tap left/right to rotate','Flick down to drop, twist your phone to spin'],
   tSub:'Spin the board, start a chain',tStart:'Enter / Tap to start',pResume:'P / Tap to resume',
   over:(s,c)=>'Score '+s+'   Max chain '+c,retry:'Enter / Tap to play again',
   chain:n=>n+' chain ',spin:'SPIN×2 ',gotBadge:n=>'Badge earned: "'+n+'"',
@@ -176,15 +191,15 @@ const OFF=[[0,-1],[1,0],[0,1],[-1,0]];
 const cellsOf=p=>[[p.x,p.y,p.a],[p.x+OFF[p.r][0],p.y+OFF[p.r][1],p.b]];
 const free=(x,y)=>x>=0&&x<N&&y<N&&(y<0||grid[y][x]===null);
 const valid=p=>cellsOf(p).every(([x,y])=>free(x,y));
-function reset(){$('share').hidden=true;grid=empty();score=0;level=1;cleared=0;maxChain=0;charges=2;popups=[];shake=0;nextP=randPair();spawn();}
+function reset(){$('share').hidden=true;queued=0;grid=empty();score=0;level=1;cleared=0;maxChain=0;charges=2;popups=[];shake=0;nextP=randPair();spawn();}
 function spawn(){const n=nextP;nextP=randPair();piece={x:4,y:0,r:0,a:n.a,b:n.b};timer=0;
   if(!valid(piece)){gameOver();return}state='play'}
 function saveHi(){if(score>hi){hi=score;try{localStorage.setItem('gururi-hi',hi)}catch(e){}}}
-function gameOver(){state='over';saveHi();bgmStop();snd('over');makeShare()}
+function gameOver(){state='over';saveHi();bgmStop();snd('over');buzz([60,60,120]);makeShare()}
 
 // ===== 操作 =====
 function move(dx){if(state!=='play')return;const p={...piece,x:piece.x+dx};if(valid(p)){piece=p;snd('move')}}
-function spinPair(){if(state!=='play')return;const r=(piece.r+1)%4;
+function spinPair(d=1){if(state!=='play')return;const r=(piece.r+d+4)%4;
   for(const [kx,ky] of [[0,0],[-1,0],[1,0],[0,-1]]){const p={...piece,r,x:piece.x+kx,y:piece.y+ky};if(valid(p)){piece=p;snd('move');return}}}
 function softDrop(){if(state!=='play')return;const p={...piece,y:piece.y+1};if(valid(p)){piece=p;score+=1}else lock()}
 function hardDrop(){if(state!=='play')return;while(valid({...piece,y:piece.y+1})){piece.y++;score+=2}lock()}
@@ -198,7 +213,7 @@ function lock(){
 }
 function rotateBoard(dir){
   if(state!=='play'||charges<=0)return;
-  charges--;state='rotating';anim={t:0,dir,dur:22};snd('rotate');
+  charges--;state='rotating';anim={t:0,dir,dur:22};snd('rotate');buzz(25);
 }
 function applyRotation(dir){
   const g=empty();
@@ -236,9 +251,10 @@ function resolveTick(){
       award(0);if(chain>=3)award(1);if(chain>=5)award(2);if(rotBonus)award(3);if(rotBonus&&chain>=3)award(4);checkScoreBadges();
       flash={cells:groups.flat(),t:0};state='clear';shake=Math.min(12,4+chain*2);
       const [fx,fy]=groups[0][0];popups.push({x:fx*CELL+CELL/2,y:fy*CELL,t:0,txt:(chain>1?L('chain')(chain):'')+(rotBonus?L('spin'):'')+'+'+gain});
-      snd('clear',chain);return}
+      snd('clear',chain);buzz(chain>1?[20,40,20+chain*10]:20);return}
     // 落ち着いた
     if(keepPiece){state='play';keepPiece=false}else spawn();
+    if(queued&&state==='play'){const d=queued;queued=0;rotateBoard(d)}
   }else if(state==='clear'){
     if(++flash.t>=22){flash.cells.forEach(([x,y])=>grid[y][x]=null);flash=null;state='settle';anim={t:0}}
   }
@@ -295,7 +311,7 @@ function draw(){
   for(const p of popups){if(p.t<0)continue;cx.globalAlpha=p.badge?Math.min(1,(90-p.t)/30):1-p.t/60;if(p.badge){cx.font='800 20px "M PLUS Rounded 1c",sans-serif';cx.fillStyle='#ffd166';cx.strokeStyle='#071620';cx.lineWidth=6;cx.strokeText(p.txt,S/2,p.y);cx.fillText(p.txt,S/2,p.y);continue}cx.font='800 22px "M PLUS Rounded 1c",sans-serif';cx.fillStyle='#fff';cx.strokeStyle='#071620';cx.lineWidth=5;const y=Math.max(30,p.y-p.t*.8);cx.strokeText(p.txt,Math.min(S-90,Math.max(90,p.x)),y);cx.fillText(p.txt,Math.min(S-90,Math.max(90,p.x)),y)}
   cx.globalAlpha=1;
   const ov=(t1,t2,t3)=>{cx.fillStyle='#071620d9';cx.fillRect(0,0,S,S);cx.font='800 40px "M PLUS Rounded 1c",sans-serif';cx.fillStyle='#ffd166';cx.fillText(t1,S/2,S*.4);cx.font='500 17px "M PLUS Rounded 1c",sans-serif';cx.fillStyle='#effaf7';cx.fillText(t2,S/2,S*.5);if(t3)cx.fillText(t3,S/2,S*.58)};
-  if(state==='title')ov(L('name'),L('tSub'),L('tStart'));
+  if(state==='title'){ov(L('name'),L('tSub'),L('tStart'));if(touchUI){cx.font='500 14px "M PLUS Rounded 1c",sans-serif';cx.fillStyle='#9cc3c4';L('tTouch').forEach((t,i)=>cx.fillText(t,S/2,S*.7+i*22))}}
   if(state==='pause')ov('PAUSE',L('pResume'));
   if(state==='over')ov('GAME OVER',L('over')(score.toLocaleString(),maxChain),L('retry'));
   // つぎ
@@ -306,7 +322,8 @@ function hud(){const s=[score,hi,maxChain,level,charges,state].join();if(s===las
   $('score').textContent=score.toLocaleString();$('hi').textContent=Math.max(hi,score).toLocaleString();
   $('maxc').textContent=maxChain;$('lv').textContent=level;
   $('charges').innerHTML=Array.from({length:MAXCH},(_,i)=>'<i class="'+(i<charges?'on':'')+'"></i>').join('');
-  $('pauseBtn').textContent=state==='pause'?L('resume'):L('pause');}
+  $('pauseBtn').textContent=state==='pause'?L('resume'):L('pause');
+  $('mscore').textContent=score.toLocaleString();$('mcharges').innerHTML=$('charges').innerHTML;$('mchain').textContent=maxChain?L('maxc')+' '+maxChain:'';}
 
 // ===== 音（効果音もBGMもその場で合成） =====
 let AC=null,MASTER=null,MUS=null,soundOn=true;try{soundOn=localStorage.getItem('gururi-sound')!=='off'}catch(e){}
@@ -360,17 +377,50 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyP'||e.code==='Escape'){toggle();return}
   if(e.code==='KeyM'){setSound(!soundOn);return}
   if(e.code==='ArrowLeft')move(-1);else if(e.code==='ArrowRight')move(1);
-  else if(e.code==='ArrowUp'||e.code==='KeyX')spinPair();
+  else if(e.code==='ArrowUp'||e.code==='KeyX')spinPair(1);else if(e.code==='KeyZ')spinPair(-1);
   else if(e.code==='ArrowDown')softDrop();else if(e.code==='Space')hardDrop();
   else if(e.code==='KeyQ')rotateBoard(-1);else if(e.code==='KeyE')rotateBoard(1);
 });
-$('box').addEventListener('pointerdown',()=>{if(state==='title'||state==='over')start();else if(state==='pause')toggle()});
-const acts={left:()=>move(-1),right:()=>move(1),spin:spinPair,down:softDrop,rotL:()=>rotateBoard(-1),rotR:()=>rotateBoard(1)};
-let rep=null;
-$('pad').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();
-  if(state==='title'||state==='over'){start();return}const f=acts[b.dataset.k];f();
-  if(['left','right','down'].includes(b.dataset.k)){clearInterval(rep);rep=setInterval(f,90)}});
-['pointerup','pointercancel','pointerleave'].forEach(t=>$('pad').addEventListener(t,()=>clearInterval(rep)));
+$('pad').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();askMotion();
+  if(state==='title'||state==='over'){start();return}rotateBoard(b.dataset.k==='rotL'?-1:1)});
+
+// ===== タッチ操作：盤の上でスワイプ・タップ・はらう =====
+let touchUI=matchMedia('(hover:none)').matches,G=null;const pts=new Map();
+function boardPos(e){const r=$('box').getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,w:r.width}}
+$('box').addEventListener('pointerdown',e=>{e.preventDefault();if(e.pointerType!=='mouse')touchUI=true;askMotion();
+  pts.set(e.pointerId,1);try{$('box').setPointerCapture(e.pointerId)}catch(err){}
+  if(pts.size>=2){G={multi:true};return}
+  const p=boardPos(e);G={x0:p.x,y0:p.y,t0:performance.now(),w:p.w,px:piece?piece.x:0,mode:null,drops:0,lastY:p.y,lastT:performance.now(),vy:0}});
+$('box').addEventListener('pointermove',e=>{if(!G||G.multi||!pts.has(e.pointerId))return;const p=boardPos(e),dx=p.x-G.x0,dy=p.y-G.y0,cell=G.w/N,now=performance.now();
+  G.vy=(p.y-G.lastY)/Math.max(1,now-G.lastT);G.lastY=p.y;G.lastT=now;
+  if(!G.mode){if(Math.abs(dx)>cell*.35&&Math.abs(dx)>Math.abs(dy))G.mode='h';else if(dy>cell*.45&&dy>Math.abs(dx))G.mode='v';else if(dy<-cell*.45&&-dy>Math.abs(dx))G.mode='u'}
+  if(state!=='play')return;
+  if(G.mode==='h'){const target=G.px+Math.round(dx/(cell*.85));let guard=10;while(piece&&piece.x!==target&&guard--){const b=piece.x;move(Math.sign(target-piece.x));if(piece.x===b)break}}
+  else if(G.mode==='v'){const want=Math.floor((dy-cell*.45)/(cell*.7));while(G.drops<want&&state==='play'){softDrop();G.drops++}}});
+function endG(e){if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(!G)return;
+  if(G.multi){if(pts.size===0){G=null;if(['play','settle','clear','rotating','pause'].includes(state))toggle()}return}
+  const p=boardPos(e),dx=p.x-G.x0,dy=p.y-G.y0,dt=performance.now()-G.t0,g=G;G=null;
+  if(state==='title'||state==='over'){if(Math.hypot(dx,dy)<20)start();return}
+  if(state==='pause'){toggle();return}
+  if(state!=='play'){if(g.mode==='u'&&dt<400)queued=g.x0<g.w/2?-1:1;return}
+  if(!g.mode&&dt<350&&Math.hypot(dx,dy)<g.w/N*.5){spinPair(g.x0<g.w/2?-1:1);return}
+  if(g.mode==='v'&&(g.vy>.9||dy/dt>.9))hardDrop();
+  else if(g.mode==='u'&&dt<450)rotateBoard(g.x0<g.w/2?-1:1)}
+let queued=0;
+['pointerup','pointercancel'].forEach(t=>$('box').addEventListener(t,endG));
+$('box').addEventListener('contextmenu',e=>e.preventDefault());
+
+// ===== ジャイロ：スマホをハンドルのようにひねると盤が回る =====
+let gyroOn=true,vibOn=true,motionAsked=false,lastTwist=0;try{gyroOn=localStorage.getItem('gururi-gyro')!=='off';vibOn=localStorage.getItem('gururi-vib')!=='off'}catch(e){}
+function askMotion(){if(motionAsked||!gyroOn)return;motionAsked=true;
+  if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function')DeviceMotionEvent.requestPermission().catch(()=>{})}
+addEventListener('devicemotion',e=>{if(!gyroOn||state!=='play')return;const r=e.rotationRate;if(!r||r.alpha==null)return;
+  const now=performance.now();if(now-lastTwist<700)return;
+  if(Math.abs(r.alpha)>200){lastTwist=now;rotateBoard(r.alpha>0?-1:1)}});
+function buzz(p){if(vibOn&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
+function setToggles(){$('gyroBtn').textContent=L('gyro')(gyroOn);$('vibBtn').textContent=L('vib')(vibOn)}
+$('gyroBtn').addEventListener('click',e=>{e.currentTarget.blur();gyroOn=!gyroOn;try{localStorage.setItem('gururi-gyro',gyroOn?'on':'off')}catch(err){}if(gyroOn){motionAsked=false;askMotion()}setToggles()});
+$('vibBtn').addEventListener('click',e=>{e.currentTarget.blur();vibOn=!vibOn;try{localStorage.setItem('gururi-vib',vibOn?'on':'off')}catch(err){}buzz(30);setToggles()});
 $('startBtn').addEventListener('click',e=>{e.currentTarget.blur();start()});
 $('pauseBtn').addEventListener('click',e=>{e.currentTarget.blur();toggle()});
 addEventListener('blur',()=>{if(['play','settle','clear','rotating'].includes(state)){resumeTo=state;state='pause';bgmStop()}});
@@ -388,7 +438,7 @@ $('shCopy').addEventListener('click',async e=>{const b=e.currentTarget;try{await
 function applyLang(){document.documentElement.lang=lang;document.title=L('doc');$('ttl').innerHTML=L('ttl');
   document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=L(el.dataset.i18n)});
   document.querySelectorAll('[data-i18n-html]').forEach(el=>{el.innerHTML=L(el.dataset.i18nHtml)});
-  renderBadges();setSound(soundOn);const b=$('langBtn');b.textContent=L('langBtn');b.setAttribute('aria-label',L('langLabel'));
+  renderBadges();setSound(soundOn);setToggles();const b=$('langBtn');b.textContent=L('langBtn');b.setAttribute('aria-label',L('langLabel'));
   if(state==='over')makeShare();last=''}
 $('langBtn').addEventListener('click',e=>{e.currentTarget.blur();lang=lang==='ja'?'en':'ja';try{localStorage.setItem('beg-lang',lang)}catch(err){}applyLang()});
 
