@@ -212,7 +212,7 @@ const hiKey=()=>mode==='time'?'gururi-hi-time':'gururi-hi';
 const live=()=>['play','settle','clear','rotating'].includes(state);
 const boardEmpty=()=>grid.every(r=>r.every(c=>c===null));
 const ROCK=4;let riseCnt=0;
-const riseEvery=()=>mode==='time'?6:Math.max(4,9-Math.floor(level/2));
+const riseEvery=()=>mode==='time'?4:Math.max(3,6-Math.floor(level/3));
 function riseRow(){if(grid[0].some(c=>c!==null)){gameOver();return false}
   grid.shift();const row=Array(N).fill(ROCK),g1=Math.floor(Math.random()*N);row[g1]=null;if(Math.random()<.5)row[(g1+1+Math.floor(Math.random()*(N-1)))%N]=null;grid.push(row);
   shake=8;flashA=.15;snd('rise');buzz([40,30,40]);popups.push({x:S/2,y:S*.8,t:0,txt:L('rise')});return true}
